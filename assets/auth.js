@@ -91,6 +91,7 @@
     var f = document.getElementById('profil-form');
     var p = st.profile;
     if (p) {
+      p.filieres = S.normFilieres(p.filieres);
       f.name.value = p.name;
       f.org.value = p.org || '';
       f.region.value = p.region;

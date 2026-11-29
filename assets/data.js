@@ -18,9 +18,7 @@ window.XAMLE_DATA = {
     ],
     "filieres": [
         "Maraîchage",
-        "Arachide",
-        "Riz",
-        "Mil",
+        "Céréales locales",
         "Élevage",
         "Aviculture",
         "Pisciculture",
@@ -350,9 +348,7 @@ window.XAMLE_DATA = {
                 "Toutes régions"
             ],
             "filieres": [
-                "Arachide",
-                "Riz",
-                "Mil",
+                "Céréales locales",
                 "Élevage",
                 "Maraîchage"
             ],
@@ -385,9 +381,7 @@ window.XAMLE_DATA = {
             ],
             "filieres": [
                 "Maraîchage",
-                "Arachide",
-                "Riz",
-                "Mil",
+                "Céréales locales",
                 "Élevage",
                 "Aviculture",
                 "Pisciculture",
@@ -427,8 +421,7 @@ window.XAMLE_DATA = {
             ],
             "filieres": [
                 "Maraîchage",
-                "Arachide",
-                "Mil",
+                "Céréales locales",
                 "Élevage",
                 "Transformation",
                 "Pisciculture",
@@ -464,9 +457,7 @@ window.XAMLE_DATA = {
                 "Élevage",
                 "Aviculture",
                 "Transformation",
-                "Riz",
-                "Mil",
-                "Arachide"
+                "Céréales locales"
             ],
             "amount": "Subventions et accompagnement (montant de l'édition non précisé)",
             "deadline": "15 janvier 2026",

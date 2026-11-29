@@ -47,6 +47,15 @@
       }
       return true;
     },
+    /** Arachide, riz et mil sont regroupés sous « Céréales locales ». */
+    normFilieres: function (list) {
+      var out = [];
+      (list || []).forEach(function (f) {
+        if (f === 'Arachide' || f === 'Riz' || f === 'Mil') f = 'Céréales locales';
+        if (out.indexOf(f) === -1) out.push(f);
+      });
+      return out;
+    },
     logout: function () { Store.clear(); location.replace('index.html'); }
   };
 
