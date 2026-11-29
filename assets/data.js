@@ -266,7 +266,7 @@ window.XAMLE_DATA = {
                 },
                 {
                     "t": "Demander le NINEA",
-                    "d": "Voir le guide NINEA."
+                    "d": ""
                 }
             ],
             "cost": "[Coût et délai à renseigner par l'équipe]"

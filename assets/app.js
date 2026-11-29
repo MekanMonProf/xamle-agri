@@ -184,7 +184,6 @@
     $('main-content').innerHTML =
 
       '<section>' +
-        '<h2 class="section-title mb-2">Les 4 piliers XAMLE AGRI</h2>' +
         '<div class="grid grid-cols-2 gap-2.5">' +
           pillar('formalisation', 'formalisation', 'Formalisation', 'GIE, NINEA, RCCM, Carte pro') +
           pillar('assistance', 'assistance', 'Orientations', '') +
@@ -221,14 +220,14 @@
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261129b" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261129c" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261129b" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261129c" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
@@ -289,9 +288,18 @@
     if (!g) { appState.openGuide = null; return renderFormalisation(); }
     var done = appState.guideProgress[g.id] || 0;
     var pct = Math.round(done / g.steps.length * 100);
-    $('main-content').innerHTML =
-      '<div class="space-y-3.5">' +
+    var withModes = g.id === 'gie';
+    var mode = appState.gieMode || 'VOLONTAIRE';
+    var header =
         '<div class="flex items-center gap-1"><button type="button" onclick="closeGuide()" aria-label="Retour aux guides" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="text-[17px] font-extrabold">' + esc(g.title) + '</h1></div>' +
+        (withModes ? segmented([['VOLONTAIRE', 'Volontaire'], ['CHARGE', 'En charge']], mode, 'setGieMode') : '');
+    if (withModes && mode === 'CHARGE') {
+      $('main-content').innerHTML = '<div class="space-y-3.5">' + header + gieTakeCharge() + '</div>';
+      return;
+    }
+    $('main-content').innerHTML =
+      '<div class="space-y-3.5">' + header +
+        (withModes ? '<p class="text-[13px] text-slate-600">Vous faites les démarches vous-même, étape par étape.</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
           '<button type="button" onclick="showToast(\'Audio wolof à enregistrer par l\\\'équipe.\')" aria-label="Écouter en wolof" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
           '<span class="flex-1 text-[14px] font-semibold">Écouter en wolof</span><span class="text-[12px] opacity-90">audio à venir</span></div>' +
@@ -304,7 +312,7 @@
               ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
               : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-500') + '">' + (i + 1) + '</span>';
             return '<li class="flex gap-3 items-start py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
-              '<span class="pt-1"><span class="block text-[14.5px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + esc(s.t) + '</span><span class="block text-[12.5px] text-slate-600">' + esc(s.d) + '</span></span></li>';
+              '<span class="pt-1"><span class="block text-[14.5px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + esc(s.t) + '</span>' + (s.d ? '<span class="block text-[12.5px] text-slate-600">' + esc(s.d) + '</span>' : '') + '</span></li>';
           }).join('') +
         '</ol>' +
         '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">' + esc(g.cost) + '</div>' +
@@ -315,6 +323,30 @@
             : '<button type="button" onclick="resetGuide(\'' + g.id + '\')" class="btn-primary !min-h-[48px]">Recommencer</button>') +
         '</div>' +
       '</div>';
+  }
+
+  // Onglet « En charge » : XAMLE AGRI s'occupe de la création du GIE
+  function gieTakeCharge() {
+    var asked = appState.gieRequest;
+    return '<p class="text-[13px] text-slate-600">XAMLE AGRI s\'occupe des démarches pour vous, avec un conseiller.</p>' +
+      '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que nous faisons pour vous</h2><ul class="space-y-1.5 text-[13px]">' +
+        ['Rédaction des statuts du GIE', 'Préparation du procès-verbal de l\'assemblée constitutive', 'Dépôt du dossier au greffe du tribunal', 'Demande du NINEA', 'Suivi du dossier jusqu\'à la remise des documents'].map(function (t) {
+          return '<li class="flex gap-2 items-start"><i data-lucide="check" class="w-4 h-4 text-xamle-green shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
+        }).join('') + '</ul></div>' +
+      '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que vous préparez</h2><ul class="space-y-1.5 text-[13px]">' +
+        ['La liste des membres (au moins 2 personnes)', 'La CNI de chaque membre', 'Le nom et l\'activité du GIE', 'L\'adresse du siège'].map(function (t) {
+          return '<li class="flex gap-2 items-start"><i data-lucide="file-text" class="w-4 h-4 text-xamle-blue shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
+        }).join('') + '</ul></div>' +
+      '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">Frais de prise en charge et délai : [à renseigner par l\'équipe]</div>' +
+      (asked
+        ? '<div class="p-3 rounded-xl bg-xamle-greenPale text-xamle-green text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>Demande envoyée. Un conseiller XAMLE AGRI vous appellera.</div>'
+        : '<button type="button" onclick="requestGieTakeCharge()" class="btn-primary w-full !min-h-[48px]">Demander la prise en charge</button>');
+  }
+  function setGieMode(m) { appState.gieMode = m; renderGuide('gie'); afterRender(); }
+  function requestGieTakeCharge() {
+    appState.gieRequest = true;
+    renderGuide('gie'); afterRender();
+    showToast('Demande envoyée : un conseiller vous appellera (simulation).');
   }
 
   function advanceGuide(id) {
@@ -783,7 +815,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, setFormSubTab: setFormSubTab, openGuide: openGuide, closeGuide: closeGuide,
-    advanceGuide: advanceGuide, resetGuide: resetGuide, setProvider: setProvider, setPhonePay: setPhonePay,
+    advanceGuide: advanceGuide, resetGuide: resetGuide, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
