@@ -29,6 +29,8 @@
 
   var appState = X.state;
   appState.currentTab = 'accueil';
+  // Le mode (producteur / acheteur) suit le type choisi dans le profil.
+  appState.userRole = pr.type === 'ACHETEUR' ? 'ACHETEUR' : 'PRODUCTEUR';
   appState.openGuide = null;
   var productsData = (appState.publishedProducts || []).concat(X.products);
 
@@ -70,16 +72,6 @@
     $('header-user-label').textContent = isProducer
       ? P.name + ' • ' + (appState.orgName || P.type) + ' (' + P.region + ')'
       : P.name + ' • Acheteur professionnel (' + P.region + ')';
-    $('role-switch-label').textContent = isProducer ? 'Mode Acheteur' : 'Mode Producteur';
-
-    var badge = $('header-status-badge');
-    if (appState.formalization.paid) {
-      badge.className = 'status-badge is-formal';
-      badge.innerHTML = '<i data-lucide="badge-check" class="w-3.5 h-3.5"></i><span>Formalisé</span>';
-    } else {
-      badge.className = 'status-badge is-informal';
-      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Informel</span>';
-    }
     if (appState.notificationsRead) $('notif-dot').classList.add('hidden');
     icons();
   }
@@ -229,14 +221,14 @@
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261127a" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261129a" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261127a" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261129a" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
