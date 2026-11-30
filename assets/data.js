@@ -514,7 +514,8 @@ window.XAMLE_DATA = {
             "formalized": true,
             "availability": "Stock immédiat • Chambre froide",
             "icon": "flame",
-            "badgeBg": "bg-red-50 text-red-700"
+            "badgeBg": "bg-red-50 text-red-700",
+            "demo": true
         },
         {
             "id": "prod2",
@@ -528,7 +529,8 @@ window.XAMLE_DATA = {
             "formalized": true,
             "availability": "Récolte planifiable sous 5j",
             "icon": "fish",
-            "badgeBg": "bg-sky-50 text-sky-700"
+            "badgeBg": "bg-sky-50 text-sky-700",
+            "demo": true
         },
         {
             "id": "prod3",
@@ -542,7 +544,8 @@ window.XAMLE_DATA = {
             "formalized": true,
             "availability": "Abattage agréé • Hôtels & Restos",
             "icon": "bird",
-            "badgeBg": "bg-amber-50 text-amber-700"
+            "badgeBg": "bg-amber-50 text-amber-700",
+            "demo": true
         },
         {
             "id": "prod4",
@@ -556,7 +559,8 @@ window.XAMLE_DATA = {
             "formalized": false,
             "availability": "Stock disponible • Fûts alimentaires",
             "icon": "droplet",
-            "badgeBg": "bg-yellow-50 text-yellow-800"
+            "badgeBg": "bg-yellow-50 text-yellow-800",
+            "demo": true
         },
         {
             "id": "prod5",
@@ -570,7 +574,8 @@ window.XAMLE_DATA = {
             "formalized": true,
             "availability": "Sachet 1kg/5kg",
             "icon": "wheat",
-            "badgeBg": "bg-emerald-50 text-emerald-800"
+            "badgeBg": "bg-emerald-50 text-emerald-800",
+            "demo": true
         }
     ],
     "services": [
@@ -694,7 +699,7 @@ window.XAMLE_DEFAULT_STATE = {
     "formalization": {
         "activity": "Maraîchage & Horticulture",
         "partners": "Plusieurs associés (2 à 10)",
-        "revenue": "Moins de 10 Millions FCFA \/ an",
+        "revenue": "Moins de 10 Millions FCFA / an",
         "recommendedEntity": "GIE (Groupement d'Intérêt Économique)",
         "fee": 15000,
         "docs": {
@@ -708,7 +713,7 @@ window.XAMLE_DEFAULT_STATE = {
         "rccm": "SN-XXX-2026-X-0000 (spécimen)"
     },
     "guideProgress": {
-        "gie": 2
+        "gie": 0
     },
     "formSubTab": "GUIDES",
     "saeFilter": "TOUS",
@@ -720,18 +725,7 @@ window.XAMLE_DEFAULT_STATE = {
     "oppFilter": "TOUTES",
     "showcaseFilter": "TOUTES",
     "publishedProducts": [],
-    "activeOrders": [
-        {
-            "id": "CMD-2026-084",
-            "product": "Piments Forts F1 sous serre",
-            "partner": "Hôtel Les Filaos (fictif)",
-            "qty": 300,
-            "unit": "Kg",
-            "total": 420000,
-            "deliveryDate": "2026-11-24",
-            "status": "Contrat Signé"
-        }
-    ],
+    "activeOrders": [],
     "notificationsRead": false,
     "orgName": "__ORG__"
 };

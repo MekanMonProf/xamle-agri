@@ -43,7 +43,7 @@
       id: p.id, category: p.filiere, title: p.produit, seller: p.vendeur, region: p.region || '',
       stock: p.quantite, unit: p.unite, price: p.prix, formalized: p.formalise,
       availability: p.disponibilite || '', icon: p.icone || 'sprout',
-      badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green'
+      badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green', demo: !!p.demo
     };
   }
 

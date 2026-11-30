@@ -29,6 +29,8 @@
 
   var appState = X.state;
   appState.currentTab = 'accueil';
+  // La commande fictive d'origine ne doit plus apparaître dans « Mon dossier ».
+  appState.activeOrders = (appState.activeOrders || []).filter(function (o) { return o.id !== 'CMD-2026-084'; });
   // Le mode (producteur / acheteur) suit le type choisi dans le profil.
   appState.userRole = pr.type === 'ACHETEUR' ? 'ACHETEUR' : 'PRODUCTEUR';
   appState.openGuide = null;
@@ -133,7 +135,7 @@
     saveState();
     openModal(
       '<div class="space-y-4">' +
-        '<div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Notifications</h2>' + closeBtn() + '</div>' +
+        '<div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Notifications <span class="pill bg-slate-200 text-slate-700 align-middle">Exemples</span></h2>' + closeBtn() + '</div>' +
         '<div class="space-y-2.5">' +
           X.notifications.map(function (n) {
             return '<div class="p-3 rounded-2xl ' + (n.unread ? 'bg-xamle-blueLight/60 border border-xamle-blue/25' : 'bg-slate-50 border border-slate-100') + ' space-y-1">' +
@@ -174,11 +176,7 @@
    * Onglet 1 : Accueil
    * --------------------------------------------------------------- */
   function renderAccueil() {
-    var f = appState.formalization;
-    var isFormalized = f.paid;
     var isProducer = appState.userRole === 'PRODUCTEUR';
-    var gie = guidesData[0];
-    var gieStep = appState.guideProgress[gie.id] || 0;
     var forYou = oppData.filter(matchesProfile).sort(byStatus).slice(0, 2);
 
     $('main-content').innerHTML =
@@ -192,24 +190,7 @@
         '</div>' +
       '</section>' +
 
-      (isProducer ?
-      '<section class="card space-y-2">' +
-        '<div class="flex items-center justify-between"><h2 class="section-title">Mon dossier</h2><span class="text-[11.5px] font-bold text-xamle-green">' + (appState.activeOrders.length + 1) + ' suivis</span></div>' +
-        '<button type="button" onclick="openGuide(\'gie\')" class="track-row w-full text-left">' +
-          '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="file-text" class="w-4 h-4"></i></span>' +
-          '<span class="flex-1"><span class="block text-[13px] font-bold">Guide : ' + esc(gie.title) + '</span><span class="block text-[11.5px] text-slate-500">Étape ' + Math.min(gieStep + 1, gie.steps.length) + ' sur ' + gie.steps.length + '</span></span>' +
-          '<span class="text-[11.5px] font-bold text-amber-800">Continuer →</span></button>' +
-        '<button type="button" onclick="switchTab(\'formalisation\')" class="track-row w-full text-left">' +
-          '<span class="track-icon ' + (isFormalized ? 'bg-emerald-100 text-xamle-green' : 'bg-amber-100 text-amber-800') + '"><i data-lucide="' + (isFormalized ? 'badge-check' : 'file-clock') + '" class="w-4 h-4"></i></span>' +
-          '<span class="flex-1"><span class="block text-[13px] font-bold">Démarche en ligne BCE / APIX</span><span class="block text-[11.5px] text-slate-500">' + (isFormalized ? 'NINEA & RCCM disponibles (spécimen)' : 'Diagnostic prêt') + '</span></span>' +
-          '<span class="text-[11.5px] font-bold ' + (isFormalized ? 'text-xamle-green' : 'text-amber-800') + '">' + (isFormalized ? 'Certificat →' : 'Continuer →') + '</span></button>' +
-        appState.activeOrders.map(function (o) {
-          return '<button type="button" onclick="switchTab(\'b2b\')" class="track-row w-full text-left">' +
-            '<span class="track-icon bg-xamle-blueLight text-xamle-blue"><i data-lucide="truck" class="w-4 h-4"></i></span>' +
-            '<span class="flex-1"><span class="block text-[13px] font-bold">' + esc(o.product) + ' (' + esc(o.qty) + ' ' + esc(o.unit) + ')</span><span class="block text-[11.5px] text-slate-500">' + esc(o.partner) + ' • Livr. ' + esc(o.deliveryDate) + '</span></span>' +
-            '<span class="text-[11.5px] font-bold text-xamle-blue">' + esc(o.status) + '</span></button>';
-        }).join('') +
-      '</section>' : '') +
+      (isProducer ? myFile() : '') +
 
       '<section class="space-y-2.5">' +
         '<div class="flex items-baseline justify-between"><h2 class="section-title">Pour vous</h2><button type="button" onclick="switchTab(\'opportunites\')" class="text-[13px] font-semibold text-xamle-green">Tout voir</button></div>' +
@@ -217,31 +198,68 @@
       '</section>';
   }
 
+  // « Mon dossier » : seulement ce que l'utilisateur a réellement commencé
+  function myFile() {
+    var rows = [];
+    guidesData.forEach(function (g) {
+      var done = appState.guideProgress[g.id] || 0;
+      if (done > 0) {
+        var finished = done >= g.steps.length;
+        rows.push(trackRow('openGuide(\'' + g.id + '\')', 'file-text', finished ? 'bg-emerald-100 text-xamle-green' : 'bg-amber-100 text-amber-800',
+          'Guide : ' + g.title, finished ? 'Terminé' : 'Étape ' + (done + 1) + ' sur ' + g.steps.length, finished ? 'Revoir →' : 'Continuer →', finished ? 'text-xamle-green' : 'text-amber-800'));
+      }
+    });
+    if (appState.gieRequest) {
+      rows.push(trackRow('setGieMode(\'CHARGE\');openGuide(\'gie\')', 'headset', 'bg-xamle-blueLight text-xamle-blue',
+        'Création du GIE prise en charge', 'Demande envoyée, un conseiller vous appellera', 'Voir →', 'text-xamle-blue'));
+    }
+    (appState.publishedProducts || []).forEach(function (p) {
+      rows.push(trackRow('switchTab(\'b2b\')', 'sprout', 'bg-xamle-greenPale text-xamle-green',
+        'Stock publié : ' + p.title, p.stock + ' ' + p.unit + ' à ' + Number(p.price).toLocaleString('fr-FR') + ' FCFA', 'Voir →', 'text-xamle-green'));
+    });
+    (appState.activeOrders || []).forEach(function (o) {
+      rows.push(trackRow('switchTab(\'b2b\')', 'truck', 'bg-xamle-blueLight text-xamle-blue',
+        'Commande : ' + o.product + ' (' + o.qty + ' ' + o.unit + ')', o.partner + ' • Livr. ' + o.deliveryDate, o.status, 'text-xamle-blue'));
+    });
+    var body = rows.length ? rows.join('') :
+      '<button type="button" onclick="openGuide(\'gie\')" class="track-row w-full text-left">' +
+        '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="flag" class="w-4 h-4"></i></span>' +
+        '<span class="flex-1"><span class="block text-[13px] font-bold">Commencez par créer votre GIE</span><span class="block text-[11.5px] text-slate-500">Seul ou avec un conseiller XAMLE AGRI</span></span>' +
+        '<span class="text-[11.5px] font-bold text-amber-800">Commencer →</span></button>';
+    return '<section class="card space-y-2">' +
+      '<div class="flex items-center justify-between"><h2 class="section-title">Mon dossier</h2>' + (rows.length ? '<span class="text-[11.5px] font-bold text-xamle-green">' + rows.length + ' en cours</span>' : '') + '</div>' +
+      body + '</section>';
+  }
+  function trackRow(action, icon, tone, title, sub, cta, ctaTone) {
+    return '<button type="button" onclick="' + action + '" class="track-row w-full text-left">' +
+      '<span class="track-icon ' + tone + '"><i data-lucide="' + icon + '" class="w-4 h-4"></i></span>' +
+      '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + esc(title) + '</span><span class="block text-[11.5px] text-slate-500">' + esc(sub) + '</span></span>' +
+      '<span class="text-[11.5px] font-bold shrink-0 ' + ctaTone + '">' + esc(cta) + '</span></button>';
+  }
+
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261129c" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130a" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261129c" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261130a" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
   /* ---------------------------------------------------------------
-   * Onglet 2 : Formaliser (guides V1 + démarche en ligne V2)
+   * Onglet 2 : Formalisation (guides ; la démarche en ligne BCE n'est plus affichée)
    * --------------------------------------------------------------- */
   function renderFormalisation() {
     if (appState.openGuide) return renderGuide(appState.openGuide);
-    var sub = appState.formSubTab || 'GUIDES';
     $('main-content').innerHTML =
       '<div class="space-y-3.5">' +
-        banner('formalisation', 'Formalisation', 'Guides pas à pas et démarche en ligne.') +
-        segmented([['GUIDES', 'Guides pas à pas'], ['BCE', 'Démarche en ligne']], sub, 'setFormSubTab') +
-        (sub === 'GUIDES' ? guidesList() : bceFlow()) +
+        banner('formalisation', 'Formalisation', 'Les démarches pas à pas, seul ou accompagné.') +
+        guidesList() +
       '</div>';
   }
 
@@ -342,7 +360,7 @@
         ? '<div class="p-3 rounded-xl bg-xamle-greenPale text-xamle-green text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>Demande envoyée. Un conseiller XAMLE AGRI vous appellera.</div>'
         : '<button type="button" onclick="requestGieTakeCharge()" class="btn-primary w-full !min-h-[48px]">Demander la prise en charge</button>');
   }
-  function setGieMode(m) { appState.gieMode = m; renderGuide('gie'); afterRender(); }
+  function setGieMode(m) { appState.gieMode = m; if (appState.openGuide === 'gie') { renderGuide('gie'); afterRender(); } }
   function requestGieTakeCharge() {
     appState.gieRequest = true;
     renderGuide('gie'); afterRender();
@@ -568,7 +586,7 @@
   // Assistant vocal (simulation) — textes FR / Wolof / Pulaar du prototype initial
   var VOICE = {
     FR: [
-      { q: 'Comment financer un forage solaire pour mon GIE ?', a: 'Pour un forage solaire, je vous oriente vers la DER/FJ et l’ANIDA. Assurez-vous d’avoir votre NINEA dans l’onglet Formaliser.' },
+      { q: 'Comment financer un forage solaire pour mon GIE ?', a: 'Pour un forage solaire, je vous oriente vers la DER/FJ et l’ANIDA. Assurez-vous d’avoir votre NINEA dans l’onglet Formalisation.' },
       { q: 'Comment exporter mes mangues et piments ?', a: 'Contactez l’ASEPEX pour l’appui export et l’ASN pour les normes. Vous aurez besoin d’une carte Import-Export.' }
     ],
     WO: [
@@ -641,12 +659,14 @@
 
   function productCard(p) {
     return '<div class="card space-y-2.5"><div class="flex items-start gap-2.5"><span class="w-10 h-10 rounded-xl ' + p.badgeBg + ' flex items-center justify-center shrink-0"><i data-lucide="' + p.icon + '" class="w-5 h-5"></i></span>' +
-      '<div class="flex-1"><div class="flex items-center gap-1.5 flex-wrap"><h2 class="text-[13px] font-extrabold">' + esc(p.title) + '</h2>' + (p.formalized ? '<span class="pill bg-xamle-greenPale text-xamle-green">Formalisé ✓</span>' : '') + '</div>' +
+      '<div class="flex-1"><div class="flex items-center gap-1.5 flex-wrap"><h2 class="text-[13px] font-extrabold">' + esc(p.title) + '</h2>' + (p.demo ? '<span class="pill bg-slate-200 text-slate-700">Exemple</span>' : '') + (p.formalized ? '<span class="pill bg-xamle-greenPale text-xamle-green">Formalisé ✓</span>' : '') + '</div>' +
       '<p class="text-[12.5px] font-medium text-slate-600">' + esc(p.seller) + '</p><p class="text-[11.5px] text-slate-500 mt-0.5">' + esc(p.region) + '</p></div></div>' +
       '<div class="flex items-center justify-between bg-xamle-bg px-3 py-2 rounded-xl text-[13px]"><div><span class="text-[11px] text-slate-500 block">Stock</span><span class="font-bold">' + esc(p.stock) + ' ' + esc(p.unit) + '</span></div>' +
       '<div class="text-right"><span class="text-[11px] text-slate-500 block">Tarif B2B</span><span class="font-extrabold text-xamle-green">' + Number(p.price).toLocaleString('fr-FR') + ' FCFA/' + esc(p.unit) + '</span></div></div>' +
       '<div class="flex items-center justify-between gap-2"><span class="text-[11.5px] font-semibold text-xamle-blue">' + esc(p.availability) + '</span>' +
-      '<button type="button" onclick="openContractModal(\'' + p.id + '\')" class="bg-xamle-green text-white text-[13px] font-bold px-3.5 py-2 rounded-xl shrink-0">Commander</button></div></div>';
+      (String(p.id).indexOf('mine-') === 0
+        ? '<span class="pill bg-xamle-greenPale text-xamle-green shrink-0">Votre offre</span></div></div>'
+        : '<button type="button" onclick="openContractModal(\'' + p.id + '\')" class="bg-xamle-green text-white text-[13px] font-bold px-3.5 py-2 rounded-xl shrink-0">Commander</button></div></div>');
   }
 
   function setB2BSubTab(v) { appState.b2bSubTab = v; renderB2B(); afterRender(); }
@@ -755,7 +775,7 @@
         '</div><div class="space-y-3">' +
         filtered.map(function (v) {
           return '<button type="button" onclick="openShowcaseDetail(\'' + v.id + '\')" class="w-full text-left bg-white rounded-2xl border border-slate-200/80 overflow-hidden hover:border-xamle-green transition">' +
-            '<span class="block bg-gradient-to-r ' + v.bannerBg + ' p-4 text-white"><span class="flex justify-between items-center mb-1 gap-2"><span class="text-[11px] font-bold uppercase bg-white/20 px-2 py-0.5 rounded">' + esc(v.typeLabel) + '</span><span class="text-[11px] font-semibold">' + esc(v.tag) + '</span></span>' +
+            '<span class="block bg-gradient-to-r ' + v.bannerBg + ' p-4 text-white"><span class="flex justify-between items-center mb-1 gap-2"><span class="text-[11px] font-bold uppercase bg-white/20 px-2 py-0.5 rounded">' + esc(v.typeLabel) + '</span><span class="text-[11px] font-bold bg-white/90 text-slate-800 px-2 py-0.5 rounded">Exemple</span></span>' +
             '<span class="block text-[14px] font-extrabold leading-snug">' + esc(v.title) + '</span><span class="block text-[12.5px] text-white/90 mt-0.5">' + esc(v.subtitle) + '</span></span>' +
             '<span class="p-3 flex items-center justify-between text-[12.5px]"><span class="text-slate-600 flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-xamle-blue"></i> ' + esc(v.location) + '</span><span class="font-bold text-xamle-green flex items-center gap-1">Ouvrir <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span></span></button>';
         }).join('') + '</div>';
