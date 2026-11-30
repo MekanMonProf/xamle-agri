@@ -246,95 +246,52 @@ window.XAMLE_DATA = {
     "guides": [
         {
             "id": "gie",
-            "title": "Créer un GIE",
-            "steps": [
-                {
-                    "t": "Réunir les membres",
-                    "d": "Au moins 2 personnes."
-                },
-                {
-                    "t": "Rédiger les statuts",
-                    "d": "Modèle disponible dans l'app."
-                },
-                {
-                    "t": "Tenir l'assemblée constitutive",
-                    "d": "Procès-verbal signé par les membres."
-                },
-                {
-                    "t": "Déposer le dossier au greffe",
-                    "d": "Tribunal de votre région."
-                },
-                {
-                    "t": "Demander le NINEA",
-                    "d": ""
-                }
+            "title": "Le GIE",
+            "sub": "Travailler à plusieurs, avec une existence officielle.",
+            "why": [
+                "Accéder aux financements réservés aux groupements",
+                "Vendre aux entreprises et aux marchés publics",
+                "Ouvrir un compte bancaire au nom du groupe"
             ],
-            "cost": "[Coût et délai à renseigner par l'équipe]"
+            "prepare": [
+                "Au moins 2 membres",
+                "La CNI de chaque membre",
+                "Le nom et l'activité du GIE",
+                "L'adresse du siège"
+            ],
+            "cost": "Coût et délai : [à renseigner par l'équipe]"
         },
         {
             "id": "ninea",
-            "title": "Obtenir le NINEA",
-            "steps": [
-                {
-                    "t": "[Étape 1 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 2 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 3 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 4 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                }
+            "title": "Le NINEA",
+            "sub": "Le numéro qui identifie votre activité auprès de l'État.",
+            "why": [
+                "Facturer une entreprise ou l'État",
+                "Demander une subvention ou un crédit",
+                "Ouvrir un compte professionnel"
             ],
-            "cost": "[Coût et délai à renseigner par l'équipe]"
+            "prepare": [
+                "La CNI du responsable",
+                "Un certificat de résidence",
+                "Les statuts, pour un groupement"
+            ],
+            "cost": "Coût et délai : [à renseigner par l'équipe]"
         },
         {
             "id": "rccm",
-            "title": "S'immatriculer au RCCM",
-            "steps": [
-                {
-                    "t": "[Étape 1 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 2 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 3 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 4 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                }
+            "title": "Le RCCM",
+            "sub": "L'inscription officielle de votre structure au registre du commerce.",
+            "why": [
+                "Prouver que votre activité existe légalement",
+                "Rassurer les acheteurs et les banques",
+                "Protéger le nom de votre structure"
             ],
-            "cost": "[Coût et délai à renseigner par l'équipe]"
-        },
-        {
-            "id": "cartepro",
-            "title": "Carte professionnelle",
-            "steps": [
-                {
-                    "t": "[Étape 1 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 2 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                },
-                {
-                    "t": "[Étape 3 à renseigner]",
-                    "d": "Contenu à valider par l'équipe."
-                }
+            "prepare": [
+                "La CNI du responsable",
+                "Les statuts, pour un GIE ou une société",
+                "L'adresse du siège"
             ],
-            "cost": "[Coût et délai à renseigner par l'équipe]"
+            "cost": "Coût et délai : [à renseigner par l'équipe]"
         }
     ],
     "opportunities": [
@@ -712,10 +669,6 @@ window.XAMLE_DEFAULT_STATE = {
         "ninea": "000000000 0X0 (spécimen)",
         "rccm": "SN-XXX-2026-X-0000 (spécimen)"
     },
-    "guideProgress": {
-        "gie": 0
-    },
-    "formSubTab": "GUIDES",
     "saeFilter": "TOUS",
     "saeSearch": "",
     "voiceLang": "FR",

@@ -206,14 +206,6 @@
   // « Mon dossier » : seulement ce que l'utilisateur a réellement commencé
   function myFile() {
     var rows = [];
-    guidesData.forEach(function (g) {
-      var done = appState.guideProgress[g.id] || 0;
-      if (done > 0) {
-        var finished = done >= g.steps.length;
-        rows.push(trackRow('openGuide(\'' + g.id + '\')', 'file-text', finished ? 'bg-emerald-100 text-xamle-green' : 'bg-amber-100 text-amber-800',
-          'Guide : ' + g.title, finished ? 'Terminé' : 'Étape ' + (done + 1) + ' sur ' + g.steps.length, finished ? 'Revoir →' : 'Continuer →', finished ? 'text-xamle-green' : 'text-amber-800'));
-      }
-    });
     var ds = dossierState(), dd = appState.dossier;
     if (ds === 'DRAFT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-amber-100 text-amber-800', 'Formalisation à distance', 'Dossier en préparation — étape ' + dd.step + ' sur 4', 'Continuer →', 'text-amber-800'));
     if (ds === 'SENT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-xamle-blueLight text-xamle-blue', 'Formalisation à distance', suiviLabel(dd), 'Suivre →', 'text-xamle-blue'));
@@ -265,7 +257,7 @@
       '<div class="space-y-3.5">' +
         banner('formalisation', 'Formalisation', 'Formalisez votre activité sans vous déplacer.') +
         remoteHero() +
-        '<h2 class="section-title pt-1">Comprendre les démarches</h2>' +
+        '<h2 class="section-title pt-1">Bon à savoir</h2>' +
         guidesList() +
       '</div>';
   }
@@ -278,21 +270,13 @@
       }).join('') + '</div>';
   }
 
-  function setFormSubTab(v) { appState.formSubTab = v; renderFormalisation(); afterRender(); }
-
   function guidesList() {
-    return '<p class="text-[13px] text-slate-600">Pour comprendre chaque démarche, ou la faire vous-même.</p>' +
-      guidesData.map(function (g) {
-        var done = appState.guideProgress[g.id] || 0;
-        var status = done >= g.steps.length ? '<span class="pill bg-emerald-100 text-xamle-green">Terminé</span>'
-          : done > 0 ? '<span class="pill bg-amber-200 text-amber-900">En cours · ' + done + '/' + g.steps.length + '</span>' : '';
-        return '<button type="button" onclick="openGuide(\'' + g.id + '\')" class="card w-full flex items-center gap-3.5 text-left hover:border-xamle-green transition">' +
-          '<span class="w-11 h-11 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-5 h-5"></i></span>' +
-          '<span class="flex-1 space-y-1"><span class="block text-[15px] font-bold">' + esc(g.title) + '</span><span class="flex items-center gap-2 text-[12.5px] text-slate-600 flex-wrap">' + g.steps.length + ' étapes · audio wolof ' + status + '</span></span>' +
-          '<i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i></button>';
-      }).join('') +
-      '<div class="flex gap-3 items-start p-3.5 rounded-2xl bg-xamle-greenPale text-[13px] text-xamle-green font-medium">' +
-        '<i data-lucide="message-circle" class="w-5 h-5 shrink-0"></i><span>Besoin d\'aide pour votre dossier ? Un conseiller peut vous accompagner.</span></div>';
+    return guidesData.map(function (g) {
+      return '<button type="button" onclick="openGuide(\'' + g.id + '\')" class="card w-full flex items-center gap-3.5 text-left hover:border-xamle-green transition">' +
+        '<span class="w-11 h-11 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-5 h-5"></i></span>' +
+        '<span class="flex-1"><span class="block text-[15px] font-bold">' + esc(g.title) + '</span><span class="block text-[12.5px] text-slate-600 leading-snug">' + esc(g.sub || '') + '</span></span>' +
+        '<i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i></button>';
+    }).join('');
   }
 
   function openGuide(id) {
@@ -309,67 +293,31 @@
 
   function closeGuide() { appState.openGuide = null; renderFormalisation(); afterRender(); }
 
+  function ficheList(title, items, icon, color) {
+    if (!items || !items.length) return '';
+    return '<div class="card space-y-2"><h2 class="text-[14px] font-bold">' + title + '</h2><ul class="space-y-1.5 text-[13.5px]">' +
+      items.map(function (t) {
+        return '<li class="flex gap-2 items-start"><i data-lucide="' + icon + '" class="w-4 h-4 ' + color + ' shrink-0 mt-0.5"></i><span>' + esc(t) + '</span></li>';
+      }).join('') + '</ul></div>';
+  }
+
+  // Fiche « Bon à savoir » : comprendre, puis un seul bouton pour le faire à distance
   function renderGuide(id) {
     var g = guidesData.filter(function (x) { return x.id === id; })[0];
     if (!g) { appState.openGuide = null; return renderFormalisation(); }
-    var done = appState.guideProgress[g.id] || 0;
-    var pct = Math.round(done / g.steps.length * 100);
-    var withModes = g.id === 'gie';
-    var mode = appState.gieMode || 'VOLONTAIRE';
-    var header =
-        '<div class="flex items-center gap-1"><button type="button" onclick="closeGuide()" aria-label="Retour aux guides" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="text-[17px] font-extrabold">' + esc(g.title) + '</h1></div>' +
-        (withModes ? segmented([['VOLONTAIRE', 'Volontaire'], ['CHARGE', 'En charge']], mode, 'setGieMode') : '');
-    if (withModes && mode === 'CHARGE') {
-      $('main-content').innerHTML = '<div class="space-y-3.5">' + header + gieTakeCharge() + '</div>';
-      return;
-    }
     $('main-content').innerHTML =
-      '<div class="space-y-3.5">' + header +
-        (withModes ? '<p class="text-[13px] text-slate-600">Vous faites les démarches vous-même, étape par étape.</p>' : '') +
+      '<div class="space-y-3.5">' +
+        '<div class="flex items-center gap-1"><button type="button" onclick="closeGuide()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="text-[17px] font-extrabold">' + esc(g.title) + '</h1></div>' +
+        (g.sub ? '<p class="text-[14px] text-slate-700">' + esc(g.sub) + '</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
           '<button type="button" onclick="showToast(\'Audio wolof à enregistrer par l\\\'équipe.\')" aria-label="Écouter en wolof" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
           '<span class="flex-1 text-[14px] font-semibold">Écouter en wolof</span><span class="text-[12px] opacity-90">audio à venir</span></div>' +
-        '<div class="space-y-1.5"><div class="flex justify-between text-[13px] text-slate-600"><span>Progression</span><span class="font-semibold text-xamle-green">' + done + ' sur ' + g.steps.length + '</span></div>' +
-          '<div class="h-2 rounded bg-slate-200" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="h-2 rounded bg-xamle-green transition-all" style="width:' + pct + '%"></div></div></div>' +
-        '<ol class="card !py-1">' +
-          g.steps.map(function (s, i) {
-            var state = i < done ? 'done' : i === done ? 'current' : 'todo';
-            var bullet = state === 'done'
-              ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
-              : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-500') + '">' + (i + 1) + '</span>';
-            return '<li class="flex gap-3 items-start py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
-              '<span class="pt-1"><span class="block text-[14.5px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + esc(s.t) + '</span>' + (s.d ? '<span class="block text-[12.5px] text-slate-600">' + esc(s.d) + '</span>' : '') + '</span></li>';
-          }).join('') +
-        '</ol>' +
-        '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">' + esc(g.cost) + '</div>' +
-        '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
-          '<button type="button" onclick="switchTab(\'assistance\')" class="btn-outline">Où s\'adresser</button>' +
-          (done < g.steps.length
-            ? '<button type="button" onclick="advanceGuide(\'' + g.id + '\')" class="btn-primary !min-h-[48px]">Étape suivante</button>'
-            : '<button type="button" onclick="resetGuide(\'' + g.id + '\')" class="btn-primary !min-h-[48px]">Recommencer</button>') +
-        '</div>' +
+        ficheList('Pourquoi c\'est utile', g.why, 'check', 'text-xamle-green') +
+        ficheList('Ce qu\'il faut préparer', g.prepare, 'file-text', 'text-xamle-blue') +
+        (g.cost ? '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">' + esc(g.cost) + '</div>' : '') +
+        '<button type="button" onclick="openDossier()" class="btn-primary w-full">' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Le faire à distance') + '</button>' +
+        '<p class="text-[11.5px] text-slate-500 text-center">Informations générales, à valider par l\'équipe XAMLE AGRI.</p>' +
       '</div>';
-  }
-
-  // Onglet « En charge » : XAMLE AGRI s'occupe de la création du GIE
-  function gieTakeCharge() {
-    return '<p class="text-[13px] text-slate-600">XAMLE AGRI s\'occupe des démarches pour vous, avec un conseiller.</p>' +
-      '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que nous faisons pour vous</h2><ul class="space-y-1.5 text-[13px]">' +
-        ['Rédaction des statuts du GIE', 'Préparation du procès-verbal de l\'assemblée constitutive', 'Dépôt du dossier auprès des administrations, sans que vous vous déplaciez', 'Demande du NINEA', 'Suivi du dossier jusqu\'à la remise des documents'].map(function (t) {
-          return '<li class="flex gap-2 items-start"><i data-lucide="check" class="w-4 h-4 text-xamle-green shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
-        }).join('') + '</ul></div>' +
-      '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que vous préparez</h2><ul class="space-y-1.5 text-[13px]">' +
-        ['La liste des membres (au moins 2 personnes)', 'La CNI de chaque membre', 'Le nom et l\'activité du GIE', 'L\'adresse du siège'].map(function (t) {
-          return '<li class="flex gap-2 items-start"><i data-lucide="file-text" class="w-4 h-4 text-xamle-blue shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
-        }).join('') + '</ul></div>' +
-      '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">Frais de prise en charge et délai : [à renseigner par l\'équipe]</div>' +
-      '<button type="button" onclick="openDossier()" class="btn-primary w-full !min-h-[48px]">' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Me formaliser à distance') + '</button>';
-  }
-  function setGieMode(m) { appState.gieMode = m; if (appState.openGuide === 'gie') { renderGuide('gie'); afterRender(); } }
-  function requestGieTakeCharge() {
-    appState.gieRequest = true;
-    renderGuide('gie'); afterRender();
-    showToast('Demande envoyée : un conseiller vous appellera (simulation).');
   }
 
   /* ---------------------------------------------------------------
@@ -712,14 +660,6 @@
     renderDossier(); afterRender(); saveNow();
     showToast('Dossier envoyé ! Un conseiller XAMLE AGRI va le vérifier.');
   }
-
-  function advanceGuide(id) {
-    var g = guidesData.filter(function (x) { return x.id === id; })[0];
-    appState.guideProgress[id] = Math.min((appState.guideProgress[id] || 0) + 1, g.steps.length);
-    renderGuide(id); afterRender();
-    showToast(appState.guideProgress[id] >= g.steps.length ? 'Guide terminé, bravo !' : 'Étape validée.');
-  }
-  function resetGuide(id) { appState.guideProgress[id] = 0; renderGuide(id); afterRender(); }
 
   function bceFlow() {
     var f = appState.formalization;
@@ -1180,8 +1120,8 @@
    * --------------------------------------------------------------- */
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
-    openNotificationsModal: openNotificationsModal, setFormSubTab: setFormSubTab, openGuide: openGuide, closeGuide: closeGuide,
-    advanceGuide: advanceGuide, resetGuide: resetGuide, openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
+    openNotificationsModal: openNotificationsModal, openGuide: openGuide, closeGuide: closeGuide,
+    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
@@ -1199,7 +1139,10 @@
     if (!r) return;
     if (r.opportunities && r.opportunities.length) oppData = r.opportunities.map(function (o) { o.filieres = Store.normFilieres(o.filieres); return o; });
     if (r.sae && r.sae.length) saeData = r.sae;
-    if (r.guides && r.guides.length) guidesData = r.guides;
+    if (r.guides && r.guides.length) guidesData = X.guides.map(function (g) {
+      var rg = r.guides.filter(function (x) { return x.id === g.id; })[0] || {};
+      return { id: g.id, title: rg.title || g.title, sub: rg.sub || g.sub, why: rg.why || g.why, prepare: rg.prepare || g.prepare, cost: rg.cost || g.cost };
+    });
     if (r.products && r.products.length) productsData = (appState.publishedProducts || []).concat(r.products);
     // On ne redessine pas sous une fenêtre ouverte ni pendant une saisie.
     var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

@@ -36,7 +36,12 @@
     };
   }
   function mapGuide(g) {
-    return { id: g.id, title: g.titre, steps: g.etapes || [], cost: g.cout || '' };
+    // Fiche « Bon à savoir » : les champs vides gardent le texte de l'application.
+    return {
+      id: g.id, title: g.titre, sub: g.resume || '', cost: g.cout || '',
+      why: g.avantages && g.avantages.length ? g.avantages : null,
+      prepare: g.a_preparer && g.a_preparer.length ? g.a_preparer : null
+    };
   }
   function mapStock(p) {
     return {

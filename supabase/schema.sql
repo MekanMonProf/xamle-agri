@@ -43,7 +43,10 @@ create table if not exists public.structures (
 create table if not exists public.guides (
   id          text primary key,
   titre       text not null,
-  etapes      jsonb not null default '[]',  -- [{"t": "Titre de l'étape", "d": "Détail"}]
+  etapes      jsonb not null default '[]',  -- (ancien format, plus affiché)
+  resume      text,                          -- une phrase sous le titre
+  avantages   text[] not null default '{}',  -- « Pourquoi c'est utile »
+  a_preparer  text[] not null default '{}',  -- « Ce qu'il faut préparer »
   cout        text,
   ordre       int  not null default 100,
   publie      boolean not null default true,
@@ -51,6 +54,11 @@ create table if not exists public.guides (
 );
 
 -- ---------- Données des utilisateurs ----------
+
+-- Fiches « Bon à savoir » (si la table guides existait déjà)
+alter table public.guides add column if not exists resume text;
+alter table public.guides add column if not exists avantages text[] not null default '{}';
+alter table public.guides add column if not exists a_preparer text[] not null default '{}';
 
 create table if not exists public.profils (
   id          uuid primary key references auth.users(id) on delete cascade,
