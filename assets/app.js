@@ -49,16 +49,21 @@
   function icons() { try { lucide.createIcons(); } catch (e) {} }
 
   var saveTimer = null;
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = null;
+    var copy = {};
+    Object.keys(appState).forEach(function (k) {
+      if (k !== 'currentTab' && k !== 'openGuide' && k !== 'openDossier') copy[k] = appState[k];
+    });
+    Store.set({ state: copy });
+  }
   function saveState() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      var copy = {};
-      Object.keys(appState).forEach(function (k) {
-        if (k !== 'currentTab' && k !== 'openGuide') copy[k] = appState[k];
-      });
-      Store.set({ state: copy });
-    }, 300);
+    saveTimer = setTimeout(saveNow, 300);
   }
+  // Ne rien perdre si l'application est fermée juste après une action
+  window.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) saveNow(); });
 
   function afterRender() { icons(); saveState(); }
 
@@ -80,7 +85,7 @@
 
   function switchTab(tabName) {
     appState.currentTab = tabName;
-    if (tabName !== 'formalisation') appState.openGuide = null;
+    if (tabName !== 'formalisation') { appState.openGuide = null; appState.openDossier = false; }
     document.querySelectorAll('.nav-btn').forEach(function (btn) {
       var active = btn.dataset.tab === tabName;
       btn.classList.toggle('is-active', active);
@@ -209,10 +214,9 @@
           'Guide : ' + g.title, finished ? 'Terminé' : 'Étape ' + (done + 1) + ' sur ' + g.steps.length, finished ? 'Revoir →' : 'Continuer →', finished ? 'text-xamle-green' : 'text-amber-800'));
       }
     });
-    if (appState.gieRequest) {
-      rows.push(trackRow('setGieMode(\'CHARGE\');openGuide(\'gie\')', 'headset', 'bg-xamle-blueLight text-xamle-blue',
-        'Création du GIE prise en charge', 'Demande envoyée, un conseiller vous appellera', 'Voir →', 'text-xamle-blue'));
-    }
+    var ds = dossierState(), dd = appState.dossier;
+    if (ds === 'DRAFT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-amber-100 text-amber-800', 'Formalisation à distance', 'Dossier en préparation — étape ' + dd.step + ' sur 4', 'Continuer →', 'text-amber-800'));
+    if (ds === 'SENT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-xamle-blueLight text-xamle-blue', 'Formalisation à distance', suiviLabel(dd), 'Suivre →', 'text-xamle-blue'));
     (appState.publishedProducts || []).forEach(function (p) {
       rows.push(trackRow('switchTab(\'b2b\')', 'sprout', 'bg-xamle-greenPale text-xamle-green',
         'Stock publié : ' + p.title, p.stock + ' ' + p.unit + ' à ' + Number(p.price).toLocaleString('fr-FR') + ' FCFA', 'Voir →', 'text-xamle-green'));
@@ -222,9 +226,9 @@
         'Commande : ' + o.product + ' (' + o.qty + ' ' + o.unit + ')', o.partner + ' • Livr. ' + o.deliveryDate, o.status, 'text-xamle-blue'));
     });
     var body = rows.length ? rows.join('') :
-      '<button type="button" onclick="openGuide(\'gie\')" class="track-row w-full text-left">' +
-        '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="flag" class="w-4 h-4"></i></span>' +
-        '<span class="flex-1"><span class="block text-[13px] font-bold">Commencez par créer votre GIE</span><span class="block text-[11.5px] text-slate-500">Seul ou avec un conseiller XAMLE AGRI</span></span>' +
+      '<button type="button" onclick="openDossier()" class="track-row w-full text-left">' +
+        '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="smartphone" class="w-4 h-4"></i></span>' +
+        '<span class="flex-1"><span class="block text-[13px] font-bold">Me formaliser à distance</span><span class="block text-[11.5px] text-slate-500">Sans vous déplacer, avec un conseiller XAMLE AGRI</span></span>' +
         '<span class="text-[11.5px] font-bold text-amber-800">Commencer →</span></button>';
     return '<section class="card space-y-2">' +
       '<div class="flex items-center justify-between"><h2 class="section-title">Mon dossier</h2>' + (rows.length ? '<span class="text-[11.5px] font-bold text-xamle-green">' + rows.length + ' en cours</span>' : '') + '</div>' +
@@ -240,14 +244,14 @@
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130a" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130b" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261130a" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261130b" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
@@ -255,10 +259,13 @@
    * Onglet 2 : Formalisation (guides ; la démarche en ligne BCE n'est plus affichée)
    * --------------------------------------------------------------- */
   function renderFormalisation() {
+    if (appState.openDossier) return renderDossier();
     if (appState.openGuide) return renderGuide(appState.openGuide);
     $('main-content').innerHTML =
       '<div class="space-y-3.5">' +
-        banner('formalisation', 'Formalisation', 'Les démarches pas à pas, seul ou accompagné.') +
+        banner('formalisation', 'Formalisation', 'Formalisez votre activité sans vous déplacer.') +
+        remoteHero() +
+        '<h2 class="section-title pt-1">Comprendre les démarches</h2>' +
         guidesList() +
       '</div>';
   }
@@ -274,7 +281,7 @@
   function setFormSubTab(v) { appState.formSubTab = v; renderFormalisation(); afterRender(); }
 
   function guidesList() {
-    return '<p class="text-[13px] text-slate-600">Chaque guide explique les étapes, les pièces à fournir et où s\'adresser.</p>' +
+    return '<p class="text-[13px] text-slate-600">Pour comprendre chaque démarche, ou la faire vous-même.</p>' +
       guidesData.map(function (g) {
         var done = appState.guideProgress[g.id] || 0;
         var status = done >= g.steps.length ? '<span class="pill bg-emerald-100 text-xamle-green">Terminé</span>'
@@ -289,6 +296,7 @@
   }
 
   function openGuide(id) {
+    appState.openDossier = false;
     appState.openGuide = id;
     if (appState.currentTab !== 'formalisation') {
       appState.currentTab = 'formalisation';
@@ -345,10 +353,9 @@
 
   // Onglet « En charge » : XAMLE AGRI s'occupe de la création du GIE
   function gieTakeCharge() {
-    var asked = appState.gieRequest;
     return '<p class="text-[13px] text-slate-600">XAMLE AGRI s\'occupe des démarches pour vous, avec un conseiller.</p>' +
       '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que nous faisons pour vous</h2><ul class="space-y-1.5 text-[13px]">' +
-        ['Rédaction des statuts du GIE', 'Préparation du procès-verbal de l\'assemblée constitutive', 'Dépôt du dossier au greffe du tribunal', 'Demande du NINEA', 'Suivi du dossier jusqu\'à la remise des documents'].map(function (t) {
+        ['Rédaction des statuts du GIE', 'Préparation du procès-verbal de l\'assemblée constitutive', 'Dépôt du dossier auprès des administrations, sans que vous vous déplaciez', 'Demande du NINEA', 'Suivi du dossier jusqu\'à la remise des documents'].map(function (t) {
           return '<li class="flex gap-2 items-start"><i data-lucide="check" class="w-4 h-4 text-xamle-green shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
         }).join('') + '</ul></div>' +
       '<div class="card space-y-2"><h2 class="text-[14px] font-bold">Ce que vous préparez</h2><ul class="space-y-1.5 text-[13px]">' +
@@ -356,15 +363,270 @@
           return '<li class="flex gap-2 items-start"><i data-lucide="file-text" class="w-4 h-4 text-xamle-blue shrink-0 mt-0.5"></i><span>' + t + '</span></li>';
         }).join('') + '</ul></div>' +
       '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">Frais de prise en charge et délai : [à renseigner par l\'équipe]</div>' +
-      (asked
-        ? '<div class="p-3 rounded-xl bg-xamle-greenPale text-xamle-green text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>Demande envoyée. Un conseiller XAMLE AGRI vous appellera.</div>'
-        : '<button type="button" onclick="requestGieTakeCharge()" class="btn-primary w-full !min-h-[48px]">Demander la prise en charge</button>');
+      '<button type="button" onclick="openDossier()" class="btn-primary w-full !min-h-[48px]">' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Me formaliser à distance') + '</button>';
   }
   function setGieMode(m) { appState.gieMode = m; if (appState.openGuide === 'gie') { renderGuide('gie'); afterRender(); } }
   function requestGieTakeCharge() {
     appState.gieRequest = true;
     renderGuide('gie'); afterRender();
     showToast('Demande envoyée : un conseiller vous appellera (simulation).');
+  }
+
+  /* ---------------------------------------------------------------
+   * Parcours « Me formaliser à distance »
+   * Le dossier est gardé dans le téléphone (appState.dossier) ; il sera
+   * envoyé à Supabase quand la connexion par SMS sera branchée.
+   * --------------------------------------------------------------- */
+  var DOSSIER_STEPS = ['Diagnostic', 'Informations', 'Pièces', 'Envoi'];
+  var SUIVI = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès des administrations', 'Documents disponibles'];
+  var STATUTS = {
+    SEUL: { nom: 'Entreprise individuelle', min: 1 },
+    PETIT: { nom: 'GIE (Groupement d\'Intérêt Économique)', min: 2 },
+    GRAND: { nom: 'Coopérative (SCOOPS)', min: 2 }
+  };
+
+  function dossier() {
+    if (!appState.dossier) {
+      appState.dossier = {
+        step: 1, membresCat: '', activite: (P.filieres || [])[0] || '', ca: '',
+        nom: appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : '',
+        commune: P.region || '', adresse: '',
+        membres: [{ nom: P.name || '', tel: P.phone || '' }],
+        pieces: {}, autorisation: false, paiement: 'WAVE', telPaiement: P.phone || '',
+        envoyeLe: null, suivi: 0
+      };
+    }
+    return appState.dossier;
+  }
+  // Ex. « En cours : vérification par un conseiller »
+  function suiviLabel(d) {
+    if (d.suivi >= SUIVI.length) return 'Terminé : vos documents sont disponibles';
+    return 'En cours : ' + SUIVI[d.suivi].charAt(0).toLowerCase() + SUIVI[d.suivi].slice(1);
+  }
+  function dossierState() {
+    var d = appState.dossier;
+    if (!d) return 'NEW';
+    return d.envoyeLe ? 'SENT' : 'DRAFT';
+  }
+
+  function openDossier() {
+    appState.openGuide = null;
+    appState.openDossier = true;
+    if (appState.currentTab !== 'formalisation') {
+      appState.currentTab = 'formalisation';
+      document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.toggle('is-active', b.dataset.tab === 'formalisation'); });
+    }
+    dossier();
+    $('main-content').scrollTop = 0;
+    renderDossier(); afterRender();
+  }
+  function closeDossier() { appState.openDossier = false; renderFormalisation(); afterRender(); }
+
+  function remoteHero() {
+    var st = dossierState(), d = appState.dossier;
+    var label = st === 'NEW' ? 'Commencer' : st === 'DRAFT' ? 'Continuer mon dossier (étape ' + d.step + ' sur 4)' : 'Suivre mon dossier';
+    var sub = st === 'SENT' ? suiviLabel(d) :
+      'Sans vous déplacer : vous envoyez vos pièces en photo, un conseiller XAMLE AGRI fait les démarches pour vous.';
+    return '<section class="rounded-2xl p-4 bg-xamle-green text-white space-y-3">' +
+      '<div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="smartphone" class="w-6 h-6"></i></span>' +
+      '<div><h2 class="text-[17px] font-extrabold leading-tight">Me formaliser à distance</h2><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + esc(sub) + '</p></div></div>' +
+      '<button type="button" onclick="openDossier()" class="w-full min-h-[48px] rounded-xl bg-white text-xamle-green font-extrabold text-[15px]">' + label + '</button></section>';
+  }
+
+  function stepper(step) {
+    return '<div class="space-y-1.5"><div class="flex justify-between text-[12.5px] text-slate-600"><span>Étape ' + step + ' sur 4 · ' + DOSSIER_STEPS[step - 1] + '</span><span class="font-semibold text-xamle-green">' + Math.round((step - 1) / 4 * 100) + ' %</span></div>' +
+      '<div class="grid grid-cols-4 gap-1.5">' + DOSSIER_STEPS.map(function (_, i) {
+        return '<span class="h-1.5 rounded-full ' + (i < step ? 'bg-xamle-green' : 'bg-slate-200') + '"></span>';
+      }).join('') + '</div></div>';
+  }
+
+  function choice(field, value, label, current, sub) {
+    var on = current === value;
+    return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'' + field + '\',\'' + value + '\', true)" class="w-full text-left p-3 rounded-xl border-2 transition ' +
+      (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '"><span class="block text-[14px] font-bold">' + label + '</span>' +
+      (sub ? '<span class="block text-[12px] text-slate-600">' + sub + '</span>' : '') + '</button>';
+  }
+
+  function renderDossier() {
+    var d = dossier();
+    var head = '<div class="flex items-center gap-1"><button type="button" onclick="closeDossier()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
+      '<h1 class="text-[17px] font-extrabold">Me formaliser à distance</h1></div>';
+    var html;
+    if (d.envoyeLe) html = head + dossierSuivi(d);
+    else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d);
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + html + '</div>';
+  }
+
+  function dossierNav(d) {
+    return '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
+      (d.step > 1 ? '<button type="button" onclick="dossierMove(-1)" class="btn-outline">Retour</button>' : '<span></span>') +
+      (d.step < 4 ? '<button type="button" onclick="dossierMove(1)" class="btn-primary !min-h-[48px]">Suivant</button>'
+                  : '<button type="button" onclick="dossierSubmit()" class="btn-primary !min-h-[48px]">Envoyer mon dossier</button>') + '</div>';
+  }
+
+  function dossierStep1(d) {
+    var st = STATUTS[d.membresCat];
+    return '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Combien de personnes dans votre activité ?</h2>' +
+        choice('membresCat', 'SEUL', 'Je travaille seul(e)', d.membresCat) +
+        choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association de producteurs') +
+        choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs') + '</div>' +
+      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Votre activité principale</h2>' +
+        '<label class="block"><span class="sr-only">Activité</span><select class="field-sm" onchange="dossierSet(\'activite\', this.value)">' +
+          ['Maraîchage', 'Céréales locales', 'Élevage', 'Aviculture', 'Pisciculture', 'Apiculture', 'Transformation'].map(function (a) {
+            return '<option' + (a === d.activite ? ' selected' : '') + '>' + a + '</option>';
+          }).join('') + '</select></label></div>' +
+      (st ? '<div class="p-3 rounded-xl bg-xamle-blueLight/70 border border-xamle-blue/25"><p class="text-[11px] font-bold uppercase text-xamle-blue">Statut conseillé</p>' +
+        '<p class="text-[15px] font-extrabold">' + st.nom + '</p><p class="text-[12px] text-slate-600 mt-0.5">Un conseiller le confirmera avec vous. Frais : [à définir par l\'équipe]</p></div>' : '');
+  }
+
+  function dossierStep2(d) {
+    var st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    var many = d.membresCat !== 'SEUL';
+    return '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">' + (many ? 'Votre groupement' : 'Votre activité') + '</h2>' +
+        '<label class="block"><span class="field-label">' + (many ? 'Nom du groupement' : 'Nom de l\'activité (facultatif)') + '</span><input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto"></label>' +
+        '<label class="block"><span class="field-label">Commune / région</span><input class="field-sm" value="' + esc(d.commune) + '" oninput="dossierSet(\'commune\', this.value)"></label>' +
+        '<label class="block"><span class="field-label">Adresse du siège (quartier, village)</span><input class="field-sm" value="' + esc(d.adresse) + '" oninput="dossierSet(\'adresse\', this.value)"></label></div>' +
+      '<div class="card space-y-2.5"><div class="flex items-center justify-between"><h2 class="text-[15px] font-bold">' + (many ? 'Les membres' : 'Vous') + '</h2>' +
+        (many ? '<span class="text-[12px] text-slate-600">' + d.membres.length + ' (minimum ' + st.min + ')</span>' : '') + '</div>' +
+        d.membres.map(function (m, i) {
+          return '<div class="p-2.5 rounded-xl bg-xamle-bg border border-slate-200 space-y-2">' +
+            '<div class="flex items-center justify-between"><span class="text-[12px] font-bold text-slate-600">' + (i === 0 ? (many ? 'Membre 1 (vous)' : 'Vos coordonnées') : 'Membre ' + (i + 1)) + '</span>' +
+            (i > 0 ? '<button type="button" onclick="dossierRemoveMember(' + i + ')" aria-label="Retirer ce membre" class="p-1 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>' : '') + '</div>' +
+            '<input class="field-sm" aria-label="Nom complet" placeholder="Nom complet" value="' + esc(m.nom) + '" oninput="dossierMember(' + i + ', \'nom\', this.value)">' +
+            '<input class="field-sm" type="tel" inputmode="tel" aria-label="Téléphone" placeholder="Téléphone" value="' + esc(m.tel) + '" oninput="dossierMember(' + i + ', \'tel\', this.value)"></div>';
+        }).join('') +
+        (many ? '<button type="button" onclick="dossierAddMember()" class="btn-outline w-full flex items-center justify-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> Ajouter un membre</button>' : '') +
+      '</div>';
+  }
+
+  function photoSlot(key, label, d) {
+    var img = d.pieces[key];
+    return '<div class="p-2.5 rounded-xl border ' + (img ? 'border-xamle-green bg-xamle-greenPale' : 'border-dashed border-slate-300 bg-xamle-bg') + ' flex items-center gap-3">' +
+      (img ? '<img src="' + img + '" alt="" class="w-16 h-12 object-cover rounded-lg shrink-0">' : '<span class="w-16 h-12 rounded-lg bg-white flex items-center justify-center shrink-0"><i data-lucide="camera" class="w-5 h-5 text-slate-500"></i></span>') +
+      '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + esc(label) + '</span><span class="block text-[11.5px] ' + (img ? 'text-xamle-green font-semibold' : 'text-slate-500') + '">' + (img ? 'Photo ajoutée ✓' : 'Prenez une photo lisible') + '</span></span>' +
+      '<label class="shrink-0 px-3 py-2 rounded-lg ' + (img ? 'bg-white text-xamle-green border border-xamle-green' : 'bg-xamle-green text-white') + ' text-[12.5px] font-bold cursor-pointer">' + (img ? 'Refaire' : 'Photo') +
+        '<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="dossierPhoto(this, \'' + key + '\')"></label></div>';
+  }
+
+  function dossierStep3(d) {
+    return '<p class="text-[13px] text-slate-600">Photographiez chaque document à plat, en pleine lumière, sans reflet.</p>' +
+      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Pièce d\'identité (CNI)</h2>' +
+        d.membres.map(function (m, i) { return photoSlot('cni-' + i, 'CNI — ' + (m.nom || ('Membre ' + (i + 1))), d); }).join('') + '</div>' +
+      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span></h2>' +
+        photoSlot('autre', 'Certificat de résidence ou autre', d) + '</div>';
+  }
+
+  function dossierStep4(d) {
+    var st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    var nbPhotos = d.membres.filter(function (_, i) { return d.pieces['cni-' + i]; }).length;
+    return '<div class="card space-y-1.5 text-[13px]"><h2 class="text-[15px] font-bold mb-1">Récapitulatif</h2>' +
+        row('Statut demandé', esc(st.nom)) + row('Nom', esc(d.nom || '—')) + row('Activité', esc(d.activite)) +
+        row('Lieu', esc(d.commune)) + row('Membres', String(d.membres.length)) + row('CNI en photo', nbPhotos + ' sur ' + d.membres.length) + '</div>' +
+      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Paiement des frais</h2>' +
+        '<p class="text-[12.5px] text-slate-600">Rien à payer maintenant : après vérification de votre dossier, le conseiller vous envoie la demande de paiement.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          ['WAVE', 'ORANGE_MONEY'].map(function (pid) {
+            var on = d.paiement === pid;
+            return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="p-2.5 rounded-xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' + (pid === 'WAVE' ? 'Wave' : 'Orange Money') + '</button>';
+          }).join('') + '</div>' +
+        '<label class="block"><span class="field-label">Numéro pour le paiement</span><input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)"></label></div>' +
+      '<label class="card flex gap-3 items-start cursor-pointer"><input type="checkbox" class="mt-1 w-5 h-5 accent-[#2F6F6E] shrink-0" ' + (d.autorisation ? 'checked' : '') + ' onchange="dossierSet(\'autorisation\', this.checked)">' +
+        '<span class="text-[13px]">J\'autorise XAMLE AGRI à effectuer les démarches de formalisation en mon nom (et au nom des membres) et à transmettre ces documents aux administrations concernées.</span></label>';
+  }
+
+  function dossierSuivi(d) {
+    var date = new Date(d.envoyeLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    return '<div class="p-3 rounded-xl bg-xamle-greenPale text-xamle-green text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>Dossier envoyé le ' + date + ' — ' + esc(st.nom) + '</div>' +
+      '<ol class="card !py-1">' + SUIVI.map(function (s, i) {
+        var state = i < d.suivi ? 'done' : i === d.suivi ? 'current' : 'todo';
+        var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
+          : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-500') + '">' + (i + 1) + '</span>';
+        return '<li class="flex gap-3 items-center py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
+          '<span class="text-[14px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + s + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
+      }).join('') + '</ol>' +
+      '<div class="card space-y-1.5"><h2 class="text-[15px] font-bold">Mes documents</h2><p class="text-[13px] text-slate-600">Vos documents officiels (NINEA, RCCM, statuts) apparaîtront ici dès qu\'ils seront prêts.</p></div>' +
+      '<p class="text-[12px] text-slate-500">Version pilote : l\'équipe XAMLE AGRI met à jour l\'avancement de votre dossier.</p>';
+  }
+
+  function dossierSet(field, value, rerender) {
+    var d = dossier();
+    d[field] = value;
+    if (field === 'membresCat') {
+      if (value === 'SEUL') d.membres = d.membres.slice(0, 1);
+      else while (d.membres.length < 2) d.membres.push({ nom: '', tel: '' });
+    }
+    if (rerender) { renderDossier(); afterRender(); } else saveState();
+  }
+  function dossierMember(i, field, value) { dossier().membres[i][field] = value; saveState(); }
+  function dossierAddMember() { dossier().membres.push({ nom: '', tel: '' }); renderDossier(); afterRender(); }
+  function dossierRemoveMember(i) {
+    var d = dossier();
+    d.membres.splice(i, 1);
+    // décale les photos de CNI des membres suivants
+    var pieces = {};
+    Object.keys(d.pieces).forEach(function (k) {
+      var m = /^cni-(\d+)$/.exec(k);
+      if (!m) { pieces[k] = d.pieces[k]; return; }
+      var n = +m[1];
+      if (n < i) pieces[k] = d.pieces[k]; else if (n > i) pieces['cni-' + (n - 1)] = d.pieces[k];
+    });
+    d.pieces = pieces;
+    renderDossier(); afterRender();
+  }
+
+  // Photo réduite (640 px, JPEG) pour rester légère dans le téléphone
+  function dossierPhoto(input, key) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 640 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        dossier().pieces[key] = c.toDataURL('image/jpeg', 0.6);
+        renderDossier(); afterRender(); saveNow();
+        showToast('Photo ajoutée.');
+      };
+      img.onerror = function () { showToast('Cette image ne peut pas être lue. Réessayez.'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function dossierMove(delta) {
+    var d = dossier();
+    if (delta > 0) {
+      if (d.step === 1 && !d.membresCat) return showToast('Choisissez le nombre de personnes.');
+      if (d.step === 2) {
+        var st = STATUTS[d.membresCat];
+        var filled = d.membres.filter(function (m) { return m.nom.trim() && m.tel.trim(); });
+        if (d.membresCat !== 'SEUL' && !d.nom.trim()) return showToast('Indiquez le nom du groupement.');
+        if (filled.length < d.membres.length) return showToast('Indiquez le nom et le téléphone de chaque membre.');
+        if (d.membres.length < st.min) return showToast('Il faut au moins ' + st.min + ' membres.');
+      }
+      if (d.step === 3) {
+        var missing = d.membres.filter(function (_, i) { return !d.pieces['cni-' + i]; }).length;
+        if (missing) return showToast('Il manque ' + missing + ' photo(s) de CNI.');
+      }
+    }
+    d.step = Math.max(1, Math.min(4, d.step + delta));
+    $('main-content').scrollTop = 0;
+    renderDossier(); afterRender(); saveNow();
+  }
+
+  function dossierSubmit() {
+    var d = dossier();
+    if (!d.autorisation) return showToast('Cochez l\'autorisation pour envoyer votre dossier.');
+    if (!d.telPaiement.trim()) return showToast('Indiquez le numéro pour le paiement.');
+    d.envoyeLe = new Date().toISOString();
+    d.suivi = 1;
+    $('main-content').scrollTop = 0;
+    renderDossier(); afterRender(); saveNow();
+    showToast('Dossier envoyé ! Un conseiller XAMLE AGRI va le vérifier.');
   }
 
   function advanceGuide(id) {
@@ -835,7 +1097,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, setFormSubTab: setFormSubTab, openGuide: openGuide, closeGuide: closeGuide,
-    advanceGuide: advanceGuide, resetGuide: resetGuide, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
+    advanceGuide: advanceGuide, resetGuide: resetGuide, openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
@@ -858,6 +1120,7 @@
     // On ne redessine pas sous une fenêtre ouverte ni pendant une saisie.
     var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (!$('modal-backdrop').classList.contains('hidden') || typing) return;
+    if (appState.currentTab === 'formalisation' && appState.openDossier) return;
     if (appState.currentTab === 'formalisation' && appState.openGuide) { renderGuide(appState.openGuide); icons(); }
     else switchTab(appState.currentTab);
   }
