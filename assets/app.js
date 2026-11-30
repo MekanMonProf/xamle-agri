@@ -85,7 +85,7 @@
 
   function switchTab(tabName) {
     appState.currentTab = tabName;
-    if (tabName !== 'formalisation') { appState.openGuide = null; appState.openDossier = false; }
+    if (tabName !== 'formalisation') { stopAudio(); appState.openGuide = null; appState.openDossier = false; }
     document.querySelectorAll('.nav-btn').forEach(function (btn) {
       var active = btn.dataset.tab === tabName;
       btn.classList.toggle('is-active', active);
@@ -291,7 +291,7 @@
     afterRender();
   }
 
-  function closeGuide() { appState.openGuide = null; renderFormalisation(); afterRender(); }
+  function closeGuide() { stopAudio(); appState.openGuide = null; renderFormalisation(); afterRender(); }
 
   // Icônes : chaque fiche et chaque ligne a son image, pour ceux qui lisent peu
   var FICHE_ICONS = { gie: 'users', ninea: 'hash', rccm: 'landmark' };
@@ -326,8 +326,8 @@
           '<span class="w-12 h-12 rounded-2xl ' + ficheColor(g.id) + ' flex items-center justify-center shrink-0"><i data-lucide="' + ficheIcon(g) + '" class="w-6 h-6"></i></span><h1 class="text-[18px] font-extrabold">' + esc(g.title) + '</h1></div>' +
         (g.sub ? '<p class="text-[14px] text-slate-700">' + esc(g.sub) + '</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
-          '<button type="button" onclick="showToast(\'Audio wolof à enregistrer par l\\\'équipe.\')" aria-label="Écouter en wolof" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
-          '<span class="flex-1 text-[14px] font-semibold">Écouter en wolof</span><span class="text-[12px] opacity-90">audio à venir</span></div>' +
+          '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="fiche-' + g.id + '" data-say="' + esc(ficheText(g)) + '" aria-label="Écouter la fiche" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
+          '<span class="flex-1 text-[14px] font-semibold">Écouter la fiche</span>' + audioToggle(true) + '</div>' +
         ficheList('Pourquoi c\'est utile', 'thumbs-up', g.why, 'bg-xamle-greenPale text-xamle-green', 'check') +
         ficheList('Ce qu\'il faut préparer', 'clipboard-list', g.prepare, 'bg-xamle-blueLight text-xamle-blue', 'file-text') +
         (g.cost ? '<div class="flex items-center gap-3 p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium"><i data-lucide="coins" class="w-6 h-6 shrink-0"></i><span>' + esc(g.cost) + '</span></div>' : '') +
@@ -385,7 +385,7 @@
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender();
   }
-  function closeDossier() { appState.openDossier = false; renderFormalisation(); afterRender(); }
+  function closeDossier() { stopAudio(); appState.openDossier = false; renderFormalisation(); afterRender(); }
 
   function remoteHero() {
     var st = dossierState(), d = appState.dossier;
@@ -414,22 +414,81 @@
     }).join('') + '</div>';
   }
 
-  // Lecture à voix haute (voix du téléphone, en français ; le wolof viendra avec les audios de l'équipe)
-  function speak(text) {
+  /* Lecture à voix haute
+   * Chaque phrase a un identifiant. En wolof, l'application joue le fichier
+   * assets/audio/wo/<identifiant>.mp3 enregistré par l'équipe ; s'il n'existe
+   * pas encore, elle lit le texte en français avec la voix du téléphone. */
+  var AUDIO_TEXTS = {
+    'q-personnes': 'Combien de personnes travaillent dans votre activité ? Seul, de 2 à 10, ou plus de 10.',
+    'q-activite': 'Quelle est votre activité principale ? Touchez l\'image.',
+    'q-groupement': 'Donnez le nom du groupement, la commune, et le quartier ou le village du siège.',
+    'q-activite-infos': 'Donnez le nom de votre activité, la commune, et votre quartier ou village.',
+    'q-membres': 'Écrivez le nom et le numéro de téléphone de chaque membre. Il faut au moins deux membres.',
+    'q-vous': 'Écrivez votre nom et votre numéro de téléphone.',
+    'q-cni': 'Prenez en photo la carte d\'identité de chaque membre. Posez la carte à plat, en pleine lumière.',
+    'q-autre': 'Si vous l\'avez, prenez en photo un certificat de résidence. Ce n\'est pas obligatoire.',
+    'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
+    'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
+    'q-accord': 'J\'autorise XAMLE AGRI à faire les démarches à ma place et à transmettre mes documents aux administrations. Cochez la case pour accepter.',
+    'suivi-1': 'Votre dossier est envoyé. Un conseiller XAMLE AGRI est en train de le vérifier.',
+    'suivi-2': 'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
+    'suivi-3': 'Paiement reçu. Le conseiller dépose votre dossier auprès des administrations.',
+    'suivi-4': 'Vos documents sont en cours de préparation. Vous serez prévenu dès qu\'ils seront prêts.',
+    'suivi-fin': 'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application.'
+  };
+  function ficheText(g) {
+    return g.title + '. ' + (g.sub || '') + ' Pourquoi c\'est utile : ' + (g.why || []).join('. ') + '. Ce qu\'il faut préparer : ' + (g.prepare || []).join('. ') + '.';
+  }
+  (X.guides || []).forEach(function (g) { AUDIO_TEXTS['fiche-' + g.id] = ficheText(g); });
+
+  function audioLang() { return appState.audioLang || (P.lang === 'WO' ? 'WO' : 'FR'); }
+  function setAudioLang(l) {
+    appState.audioLang = l; saveNow();
+    if (appState.openDossier) renderDossier(); else if (appState.openGuide) renderGuide(appState.openGuide);
+    afterRender();
+  }
+  function audioToggle(dark) {
+    var cur = audioLang();
+    return '<div class="flex items-center gap-1 p-0.5 rounded-full shrink-0 ' + (dark ? 'bg-white/20' : 'bg-slate-200/80') + '" role="group" aria-label="Langue de l\'audio">' +
+      [['FR', 'FR'], ['WO', 'Wolof']].map(function (l) {
+        var on = cur === l[0];
+        return '<button type="button" aria-pressed="' + on + '" onclick="setAudioLang(\'' + l[0] + '\')" class="px-2.5 py-1 rounded-full text-[12px] font-bold ' + (on ? 'bg-white text-xamle-green shadow-sm' : (dark ? 'text-white' : 'text-slate-600')) + '">' + l[1] + '</button>';
+      }).join('') + '</div>';
+  }
+
+  var currentAudio = null;
+  function stopAudio() {
+    if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function ttsFr(text) {
     try {
       var synth = window.speechSynthesis;
       if (!synth) return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.');
-      synth.cancel();
       var u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 0.9;
       synth.speak(u);
     } catch (e) { showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
   }
-  function sayBtn(text) {
-    return '<button type="button" onclick="speak(this.dataset.say)" data-say="' + esc(text) + '" aria-label="Écouter la question" class="w-10 h-10 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>';
+  function speak(id, text) {
+    text = text || AUDIO_TEXTS[id] || id;
+    stopAudio();
+    if (audioLang() !== 'WO') return ttsFr(text);
+    var a = new Audio('assets/audio/wo/' + id + '.mp3'), fellBack = false;
+    var fallback = function () {
+      if (fellBack) return; fellBack = true;
+      showToast('Audio wolof pas encore enregistré : lecture en français.');
+      ttsFr(text);
+    };
+    a.onerror = fallback;
+    currentAudio = a;
+    var pr = a.play(); if (pr && pr.catch) pr.catch(fallback);
   }
-  function qTitle(icon, title, say) {
+  function sayBtn(id, text) {
+    return '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="' + id + '" data-say="' + esc(text || AUDIO_TEXTS[id] || '') + '" aria-label="Écouter" class="w-10 h-10 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>';
+  }
+  function qTitle(icon, title, audioId) {
     return '<div class="flex items-center gap-2.5"><span class="w-10 h-10 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
-      '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + sayBtn(say || title) + '</div>';
+      '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + sayBtn(audioId) + '</div>';
   }
   // Pictogramme « nombre de personnes » : 1, 3 ou 5 silhouettes
   function people(n, on) {
@@ -449,7 +508,7 @@
   function renderDossier() {
     var d = dossier();
     var head = '<div class="flex items-center gap-1"><button type="button" onclick="closeDossier()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-      '<h1 class="text-[17px] font-extrabold">Me formaliser à distance</h1></div>';
+      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser à distance</h1>' + audioToggle() + '</div>';
     var html;
     if (d.envoyeLe) html = head + dossierSuivi(d);
     else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d);
@@ -465,11 +524,11 @@
 
   function dossierStep1(d) {
     var st = STATUTS[d.membresCat];
-    return '<div class="card space-y-2.5">' + qTitle('users', 'Combien de personnes dans votre activité ?', 'Combien de personnes dans votre activité ? Seul, de 2 à 10, ou plus de 10.') +
+    return '<div class="card space-y-2.5">' + qTitle('users', 'Combien de personnes dans votre activité ?', 'q-personnes') +
         choice('membresCat', 'SEUL', 'Je travaille seul(e)', d.membresCat, '', people(1, d.membresCat === 'SEUL')) +
         choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association', people(3, d.membresCat === 'PETIT')) +
         choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs', people(5, d.membresCat === 'GRAND')) + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'Quelle est votre activité principale ? Touchez l\'image.') +
+      '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'q-activite') +
         '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
           var on = a[0] === d.activite;
           return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'activite\',\'' + a[0].replace(/'/g, "\\'") + '\', true)" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
@@ -483,11 +542,11 @@
   function dossierStep2(d) {
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var many = d.membresCat !== 'SEUL';
-    return '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'sprout', many ? 'Votre groupement' : 'Votre activité', many ? 'Donnez le nom du groupement, la commune et le quartier ou village du siège.' : 'Donnez le nom de votre activité, la commune et votre quartier ou village.') +
+    return '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'sprout', many ? 'Votre groupement' : 'Votre activité', many ? 'q-groupement' : 'q-activite-infos') +
         iconField('tag', many ? 'Nom du groupement' : 'Nom de l\'activité (facultatif)', '<input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto">') +
         iconField('map', 'Commune / région', '<input class="field-sm" value="' + esc(d.commune) + '" oninput="dossierSet(\'commune\', this.value)">') +
         iconField('map-pin', 'Adresse du siège (quartier, village)', '<input class="field-sm" value="' + esc(d.adresse) + '" oninput="dossierSet(\'adresse\', this.value)">') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'user-round', many ? 'Les membres' + ' <span class="text-[12px] font-semibold text-slate-600">· ' + d.membres.length + ' (minimum ' + st.min + ')</span>' : 'Vous', many ? 'Écrivez le nom et le téléphone de chaque membre. Il faut au moins ' + st.min + ' membres.' : 'Écrivez votre nom et votre téléphone.') +
+      '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'user-round', many ? 'Les membres' + ' <span class="text-[12px] font-semibold text-slate-600">· ' + d.membres.length + ' (minimum ' + st.min + ')</span>' : 'Vous', many ? 'q-membres' : 'q-vous') +
         d.membres.map(function (m, i) {
           return '<div class="p-2.5 rounded-xl bg-xamle-bg border border-slate-200 space-y-2">' +
             '<div class="flex items-center justify-between"><span class="text-[12px] font-bold text-slate-600">' + (i === 0 ? (many ? 'Membre 1 (vous)' : 'Vos coordonnées') : 'Membre ' + (i + 1)) + '</span>' +
@@ -520,9 +579,9 @@
         [['layout-panel-top', 'À plat'], ['sun', 'En pleine lumière'], ['scan-eye', 'Bien lisible']].map(function (t) {
           return '<span class="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-slate-200"><i data-lucide="' + t[0] + '" class="w-6 h-6 text-amber-600"></i>' + t[1] + '</span>';
         }).join('') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'Prenez en photo la carte d\'identité de chaque membre. Posez la carte à plat, en pleine lumière.') +
+      '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'q-cni') +
         d.membres.map(function (m, i) { return photoSlot('cni-' + i, 'CNI — ' + (m.nom || ('Membre ' + (i + 1))), d); }).join('') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('house', 'Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span>', 'Si vous l\'avez, prenez en photo un certificat de résidence. Ce n\'est pas obligatoire.') +
+      '<div class="card space-y-2.5">' + qTitle('house', 'Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span>', 'q-autre') +
         photoSlot('autre', 'Certificat de résidence ou autre', d) + '</div>';
   }
 
@@ -530,13 +589,13 @@
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var nbPhotos = d.membres.filter(function (_, i) { return d.pieces['cni-' + i]; }).length;
     var act = ACTIVITES.filter(function (a) { return a[0] === d.activite; })[0];
-    return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'Vérifiez votre dossier : ' + st.nom + ', ' + (d.nom || '') + ', ' + d.activite + ', ' + d.commune + ', ' + d.membres.length + ' membres.') +
+    return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'q-recap') +
         '<div class="grid grid-cols-2 gap-2">' +
           recapTile(d.membresCat === 'SEUL' ? 'user-round' : 'users', 'Statut', st.nom.split(' (')[0]) + recapTile('tag', 'Nom', d.nom || '—') +
           recapTile(act ? act[1] : 'sprout', 'Activité', d.activite) + recapTile('map-pin', 'Lieu', d.commune) +
           recapTile('users', 'Membres', String(d.membres.length)) + recapTile('id-card', 'CNI en photo', nbPhotos + ' sur ' + d.membres.length, nbPhotos < d.membres.length) +
         '</div></div>' +
-      '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'Rien à payer maintenant. Choisissez Wave ou Orange Money : le conseiller vous enverra la demande de paiement après vérification.') +
+      '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'q-paiement') +
         '<p class="text-[12.5px] text-slate-600">Rien à payer maintenant : après vérification de votre dossier, le conseiller vous envoie la demande de paiement.</p>' +
         '<div class="grid grid-cols-2 gap-2">' +
           ['WAVE', 'ORANGE_MONEY'].map(function (pid) {
@@ -546,7 +605,7 @@
               '<span class="w-12 h-12 rounded-full flex items-center justify-center text-white ' + (wave ? 'bg-[#1DC8F2]' : 'bg-[#FF7900]') + '"><i data-lucide="' + (wave ? 'waves' : 'smartphone') + '" class="w-6 h-6"></i></span>' + (wave ? 'Wave' : 'Orange Money') + '</button>';
           }).join('') + '</div>' +
         iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'J\'autorise XAMLE AGRI à faire les démarches de formalisation à ma place et à transmettre mes documents aux administrations. Cochez la case pour accepter.') +
+      '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'q-accord') +
       '<label class="flex gap-3 items-start cursor-pointer p-2.5 rounded-xl ' + (d.autorisation ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '"><input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (d.autorisation ? 'checked' : '') + ' onchange="dossierSet(\'autorisation\', this.checked, true)">' +
         '<span class="text-[13px]">J\'autorise XAMLE AGRI à effectuer les démarches de formalisation en mon nom (et au nom des membres) et à transmettre ces documents aux administrations concernées.</span></label></div>';
   }
@@ -559,8 +618,9 @@
     var date = new Date(d.envoyeLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var finished = d.suivi >= SUIVI.length;
-    return '<div class="p-3 rounded-xl ' + (finished ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + ' text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>' +
-        (finished ? 'Formalisation terminée ! Vos documents sont disponibles.' : 'Dossier envoyé le ' + date + ' — ' + esc(st.nom)) + '</div>' +
+    var sid = finished ? 'suivi-fin' : 'suivi-' + Math.max(1, d.suivi);
+    return '<div class="p-3 rounded-xl ' + (finished ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + ' text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i><span class="flex-1">' +
+        (finished ? 'Formalisation terminée ! Vos documents sont disponibles.' : 'Dossier envoyé le ' + date + ' — ' + esc(st.nom)) + '</span>' + sayBtn(sid) + '</div>' +
       '<ol class="card !py-1">' + SUIVI.map(function (s, i) {
         var state = i < d.suivi ? 'done' : i === d.suivi ? 'current' : 'todo';
         var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
@@ -1194,7 +1254,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, openGuide: openGuide, closeGuide: closeGuide,
-    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, speak: speak, setProvider: setProvider, setPhonePay: setPhonePay,
+    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, speak: speak, setAudioLang: setAudioLang, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
