@@ -244,14 +244,14 @@
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130b" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261130b" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
@@ -537,7 +537,9 @@
   function dossierSuivi(d) {
     var date = new Date(d.envoyeLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
-    return '<div class="p-3 rounded-xl bg-xamle-greenPale text-xamle-green text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>Dossier envoyé le ' + date + ' — ' + esc(st.nom) + '</div>' +
+    var finished = d.suivi >= SUIVI.length;
+    return '<div class="p-3 rounded-xl ' + (finished ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + ' text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i>' +
+        (finished ? 'Formalisation terminée ! Vos documents sont disponibles.' : 'Dossier envoyé le ' + date + ' — ' + esc(st.nom)) + '</div>' +
       '<ol class="card !py-1">' + SUIVI.map(function (s, i) {
         var state = i < d.suivi ? 'done' : i === d.suivi ? 'current' : 'todo';
         var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
@@ -545,8 +547,90 @@
         return '<li class="flex gap-3 items-center py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
           '<span class="text-[14px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + s + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
       }).join('') + '</ol>' +
-      '<div class="card space-y-1.5"><h2 class="text-[15px] font-bold">Mes documents</h2><p class="text-[13px] text-slate-600">Vos documents officiels (NINEA, RCCM, statuts) apparaîtront ici dès qu\'ils seront prêts.</p></div>' +
-      '<p class="text-[12px] text-slate-500">Version pilote : l\'équipe XAMLE AGRI met à jour l\'avancement de votre dossier.</p>';
+      '<div class="card space-y-2"><h2 class="text-[15px] font-bold">Mes documents</h2>' +
+        (finished
+          ? docList(d).map(function (doc) {
+              return '<button type="button" onclick="openSpecimen(\'' + doc.id + '\')" class="track-row w-full text-left">' +
+                '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="file-text" class="w-4 h-4"></i></span>' +
+                '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + doc.title + '</span><span class="block text-[11.5px] text-slate-500">' + doc.sub + '</span></span>' +
+                '<span class="text-[11.5px] font-bold text-xamle-green shrink-0">Ouvrir →</span></button>';
+            }).join('')
+          : '<p class="text-[13px] text-slate-600">Vos documents officiels (NINEA, RCCM, statuts) apparaîtront ici dès qu\'ils seront prêts.</p>') +
+      '</div>' +
+      '<div class="rounded-xl border border-dashed border-slate-300 p-3 space-y-2">' +
+        '<p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
+        (finished
+          ? '<button type="button" onclick="dossierRestart()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Recommencer un dossier (démo)</button>'
+          : '<button type="button" onclick="dossierAdvance()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Étape suivante (démo)</button>') +
+        '<p class="text-[11.5px] text-slate-500">Dans la vraie application, c\'est le conseiller XAMLE AGRI qui fait avancer le dossier.</p></div>';
+  }
+
+  /* Documents « spécimen » générés à partir des informations du dossier */
+  function docList(d) {
+    var isGie = d.membresCat === 'PETIT', isCoop = d.membresCat === 'GRAND';
+    var docs = [];
+    if (isGie || isCoop) {
+      docs.push({ id: 'statuts', title: isCoop ? 'Statuts de la coopérative' : 'Statuts du GIE', sub: 'Signés par les ' + d.membres.length + ' membres' });
+      docs.push({ id: 'pv', title: 'Procès-verbal de l\'assemblée constitutive', sub: 'Création et désignation de l\'administrateur' });
+      docs.push({ id: 'membres', title: 'Liste des membres', sub: d.membres.length + ' membres' });
+    }
+    docs.push({ id: 'rccm', title: 'Immatriculation au RCCM', sub: 'Registre du commerce et du crédit mobilier' });
+    docs.push({ id: 'ninea', title: 'Attestation NINEA', sub: 'Numéro d\'identification national' });
+    return docs;
+  }
+
+  function openSpecimen(id) {
+    var d = dossier(), st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    var name = esc(d.nom || d.membres[0].nom || 'Votre activité');
+    var lieu = esc([d.adresse, d.commune].filter(Boolean).join(', ') || '—');
+    var date = new Date(d.envoyeLe || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var members = '<ol class="list-decimal pl-5 space-y-0.5">' + d.membres.map(function (m) { return '<li>' + esc(m.nom) + ' — ' + esc(m.tel) + '</li>'; }).join('') + '</ol>';
+    var art = function (n, t, c) { return '<p class="font-bold mt-2">Article ' + n + ' — ' + t + '</p><p>' + c + '</p>'; };
+    var body = {
+      statuts: '<h3 class="text-center font-extrabold text-[15px]">STATUTS DU ' + (d.membresCat === 'GRAND' ? 'LA COOPÉRATIVE' : 'GIE') + '<br>« ' + name + ' »</h3>' +
+        art(1, 'Forme', 'Il est constitué entre les soussignés un ' + esc(st.nom) + '.') +
+        art(2, 'Dénomination', name + '.') +
+        art(3, 'Objet', 'Production, transformation et commercialisation dans la filière ' + esc(d.activite) + '.') +
+        art(4, 'Siège', lieu + '.') +
+        art(5, 'Membres', members) +
+        art(6, 'Durée, apports, administration', '[Clauses à compléter selon le modèle validé par un juriste]') +
+        '<p class="mt-3">Fait à ' + esc(d.commune || '—') + ', le ' + date + '. Signatures des membres.</p>',
+      pv: '<h3 class="text-center font-extrabold text-[15px]">PROCÈS-VERBAL DE L\'ASSEMBLÉE CONSTITUTIVE<br>« ' + name + ' »</h3>' +
+        '<p class="mt-2">Le ' + date + ', à ' + lieu + ', les membres listés ci-dessous se sont réunis en assemblée constitutive.</p>' + members +
+        '<p class="mt-2"><b>Résolution 1 :</b> l\'assemblée adopte les statuts du ' + esc(st.nom) + ' « ' + name + ' ».</p>' +
+        '<p><b>Résolution 2 :</b> ' + esc(d.membres[0].nom) + ' est désigné(e) administrateur.</p>' +
+        '<p class="mt-2">[Texte à compléter selon le modèle validé par un juriste]</p>',
+      membres: '<h3 class="text-center font-extrabold text-[15px]">LISTE DES MEMBRES<br>« ' + name + ' »</h3>' + '<div class="mt-2">' + members + '</div>' +
+        '<p class="mt-2">Siège : ' + lieu + '</p>',
+      rccm: '<h3 class="text-center font-extrabold text-[15px]">EXTRAIT D\'IMMATRICULATION AU RCCM</h3>' +
+        '<p class="mt-2"><b>Dénomination :</b> ' + name + '</p><p><b>Forme :</b> ' + esc(st.nom) + '</p><p><b>Siège :</b> ' + lieu + '</p>' +
+        '<p><b>N° RCCM :</b> SN-XXX-2026-X-0000</p><p><b>Date :</b> ' + date + '</p>',
+      ninea: '<h3 class="text-center font-extrabold text-[15px]">ATTESTATION D\'IMMATRICULATION NINEA</h3>' +
+        '<p class="mt-2"><b>Dénomination :</b> ' + name + '</p><p><b>Forme :</b> ' + esc(st.nom) + '</p><p><b>Activité :</b> ' + esc(d.activite) + '</p>' +
+        '<p><b>NINEA :</b> 000000000 0X0</p><p><b>Date :</b> ' + date + '</p>'
+    }[id];
+    var title = (docList(d).filter(function (x) { return x.id === id; })[0] || {}).title || 'Document';
+    openModal(
+      '<div class="space-y-3">' +
+        '<div class="flex items-center justify-between"><h2 class="text-base font-extrabold">' + title + '</h2>' + closeBtn() + '</div>' +
+        '<div class="relative p-4 rounded-xl bg-white border-2 border-slate-200 text-[12.5px] leading-relaxed overflow-hidden">' +
+          '<div aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center"><span class="text-[44px] font-black text-red-600/15 -rotate-[25deg] select-none">SPÉCIMEN</span></div>' +
+          '<div class="relative">' + body + '</div></div>' +
+        '<p class="text-[11.5px] font-semibold text-red-700">Spécimen de démonstration — sans valeur officielle.</p>' +
+        '<button type="button" onclick="closeModal(); showToast(\'Téléchargement prévu dans la version réelle.\')" class="btn-primary w-full !min-h-[48px] flex items-center justify-center gap-2"><i data-lucide="download" class="w-4 h-4"></i> Télécharger (PDF)</button>' +
+      '</div>'
+    );
+  }
+
+  function dossierAdvance() {
+    var d = dossier();
+    d.suivi = Math.min(SUIVI.length, d.suivi + 1);
+    renderDossier(); afterRender(); saveNow();
+    showToast(d.suivi >= SUIVI.length ? 'Félicitations, vos documents sont disponibles !' : 'Étape validée : ' + SUIVI[d.suivi - 1].toLowerCase() + '.');
+  }
+  function dossierRestart() {
+    appState.dossier = null;
+    renderDossier(); afterRender(); saveNow();
   }
 
   function dossierSet(field, value, rerender) {
@@ -1097,7 +1181,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, setFormSubTab: setFormSubTab, openGuide: openGuide, closeGuide: closeGuide,
-    advanceGuide: advanceGuide, resetGuide: resetGuide, openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
+    advanceGuide: advanceGuide, resetGuide: resetGuide, openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, setGieMode: setGieMode, requestGieTakeCharge: requestGieTakeCharge, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
