@@ -326,7 +326,7 @@
           '<span class="w-12 h-12 rounded-2xl ' + ficheColor(g.id) + ' flex items-center justify-center shrink-0"><i data-lucide="' + ficheIcon(g) + '" class="w-6 h-6"></i></span><h1 class="text-[18px] font-extrabold">' + esc(g.title) + '</h1></div>' +
         (g.sub ? '<p class="text-[14px] text-slate-700">' + esc(g.sub) + '</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
-          '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="fiche-' + g.id + '" data-icon="play" data-say="' + esc(ficheText(g)) + '" aria-label="Écouter la fiche" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
+          '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="fiche-' + g.id + '" data-say="' + esc(ficheText(g)) + '" aria-label="Écouter la fiche" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>' +
           '<span class="flex-1 text-[14px] font-semibold">Écouter la fiche</span>' + audioToggle(true) + '</div>' +
         ficheList('Pourquoi c\'est utile', 'thumbs-up', g.why, 'bg-xamle-greenPale text-xamle-green', 'check') +
         ficheList('Ce qu\'il faut préparer', 'clipboard-list', g.prepare, 'bg-xamle-blueLight text-xamle-blue', 'file-text') +
@@ -476,15 +476,38 @@
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     if (playing) { playing = null; paintSayButtons(); }
   }
+  /* Voix du téléphone : beaucoup de téléphones Android ne savent pas mettre la voix
+   * en pause. On découpe donc le texte en morceaux et on garde l'endroit atteint :
+   * la pause arrête la voix, la reprise repart du mot (ou du morceau) en cours. */
   function ttsFr(id, text) {
-    try {
-      var synth = window.speechSynthesis;
-      if (!synth) { finished(id); return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
-      var u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 0.9;
-      u.onend = function () { finished(id); };
-      u.onerror = function () { finished(id); };
-      synth.speak(u);
-    } catch (e) { finished(id); showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
+    var synth = window.speechSynthesis;
+    if (!synth || !window.SpeechSynthesisUtterance) { finished(id); return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
+    var parts = (text.match(/[^.?!:;,]+[.?!:;,]*\s*/g) || [text]).filter(function (x) { return x.trim(); });
+    playing.tts = { parts: parts, i: 0, from: 0, reached: 0, token: 0 };
+    ttsNext(id);
+  }
+  function ttsNext(id) {
+    var t = playing && playing.id === id && playing.tts;
+    if (!t || playing.paused) return;
+    if (t.i >= t.parts.length) return finished(id);
+    var synth = window.speechSynthesis, token = ++t.token;
+    var chunk = t.parts[t.i].slice(t.from);
+    var u = new SpeechSynthesisUtterance(chunk); u.lang = 'fr-FR'; u.rate = 0.9;
+    t.reached = t.from;
+    u.onboundary = function (e) { if (token === t.token && e.name !== 'sentence') t.reached = t.from + (e.charIndex || 0); };
+    var done = function () {
+      if (!playing || playing.tts !== t || token !== t.token || playing.paused) return;
+      t.token++; t.i++; t.from = 0; ttsNext(id);
+    };
+    u.onend = done;
+    u.onerror = function (e) { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; done(); };
+    try { synth.cancel(); synth.speak(u); } catch (e) { return finished(id); }
+    // Filet de sécurité : certains téléphones n'envoient pas « fin de lecture »
+    var idle = 0, watch = setInterval(function () {
+      if (!playing || playing.tts !== t || token !== t.token || playing.paused) return clearInterval(watch);
+      idle = synth.speaking || synth.pending ? 0 : idle + 1;
+      if (idle >= 3) { clearInterval(watch); done(); }
+    }, 400);
   }
   // Un appui : écouter. Pendant la lecture : pause. En pause : reprendre.
   function speak(id, text) {
@@ -493,18 +516,16 @@
       if (!playing.paused) {
         playing.paused = true;
         if (playing.audio) playing.audio.pause();
-        else {
-          try { window.speechSynthesis.pause(); } catch (e) {}
-          // Certains téléphones ne savent pas mettre la voix en pause : on arrête, le prochain appui relance.
-          setTimeout(function () {
-            var synth = window.speechSynthesis;
-            if (playing && playing.id === id && playing.paused && synth && !synth.paused) { synth.cancel(); playing = null; paintSayButtons(); }
-          }, 250);
+        else if (playing.tts) {
+          var t = playing.tts;
+          t.token++;                       // la lecture coupée ne compte pas comme terminée
+          t.from = t.reached;              // reprendre au dernier mot entendu
+          try { window.speechSynthesis.cancel(); } catch (e) {}
         }
       } else {
         playing.paused = false;
         if (playing.audio) { var pr = playing.audio.play(); if (pr && pr.catch) pr.catch(function () {}); }
-        else { try { window.speechSynthesis.resume(); } catch (e) {} }
+        else if (playing.tts) ttsNext(id);
       }
       return paintSayButtons();
     }
