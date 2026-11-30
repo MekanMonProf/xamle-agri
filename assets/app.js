@@ -14,7 +14,7 @@
   var X = {
     profile: {
       name: pr.name, firstName: pr.name.trim().split(/\s+/)[0], type: D.profileTypes[pr.type] || pr.type,
-      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone
+      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone, lang: pr.lang || stored.lang || 'FR'
     },
     state: stored.state || Store.defaultState(pr),
     sae: D.sae, saeCategories: D.saeCategories, guides: D.guides, opportunities: D.opportunities,
@@ -65,7 +65,7 @@
   window.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) saveNow(); });
 
-  function afterRender() { icons(); saveState(); }
+  function afterRender() { if (playing) paintSayButtons(); else icons(); saveState(); }
 
   function closeBtn() {
     return '<button type="button" aria-label="Fermer" onclick="closeModal()" class="p-2 rounded-full bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>';
@@ -326,7 +326,7 @@
           '<span class="w-12 h-12 rounded-2xl ' + ficheColor(g.id) + ' flex items-center justify-center shrink-0"><i data-lucide="' + ficheIcon(g) + '" class="w-6 h-6"></i></span><h1 class="text-[18px] font-extrabold">' + esc(g.title) + '</h1></div>' +
         (g.sub ? '<p class="text-[14px] text-slate-700">' + esc(g.sub) + '</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
-          '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="fiche-' + g.id + '" data-say="' + esc(ficheText(g)) + '" aria-label="Écouter la fiche" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
+          '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="fiche-' + g.id + '" data-icon="play" data-say="' + esc(ficheText(g)) + '" aria-label="Écouter la fiche" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
           '<span class="flex-1 text-[14px] font-semibold">Écouter la fiche</span>' + audioToggle(true) + '</div>' +
         ficheList('Pourquoi c\'est utile', 'thumbs-up', g.why, 'bg-xamle-greenPale text-xamle-green', 'check') +
         ficheList('Ce qu\'il faut préparer', 'clipboard-list', g.prepare, 'bg-xamle-blueLight text-xamle-blue', 'file-text') +
@@ -456,32 +456,73 @@
       }).join('') + '</div>';
   }
 
-  var currentAudio = null;
-  function stopAudio() {
-    if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  // Lecture en cours : { id, audio (fichier wolof) ou null (voix du téléphone), paused }
+  var playing = null;
+  function paintSayButtons() {
+    document.querySelectorAll('button[data-say]').forEach(function (b) {
+      var me = playing && playing.id === b.dataset.id;
+      var icon = !me ? (b.dataset.icon || 'volume-2') : playing.paused ? 'play' : 'pause';
+      b.setAttribute('aria-label', !me ? 'Écouter' : playing.paused ? 'Reprendre' : 'Pause');
+      b.setAttribute('aria-pressed', me && !playing.paused ? 'true' : 'false');
+      b.classList.toggle('ring-4', !!me); b.classList.toggle('ring-amber-200', !!me);
+      var cls = (b.querySelector('svg,i') || {}).getAttribute ? b.querySelector('svg,i').getAttribute('class') : 'w-5 h-5';
+      b.innerHTML = '<i data-lucide="' + icon + '" class="' + (cls || 'w-5 h-5').replace(/lucide\S*/g, '').trim() + '"></i>';
+    });
+    icons();
   }
-  function ttsFr(text) {
+  function finished(id) { if (playing && playing.id === id) { playing = null; paintSayButtons(); } }
+  function stopAudio() {
+    if (playing && playing.audio) { try { playing.audio.pause(); } catch (e) {} }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    if (playing) { playing = null; paintSayButtons(); }
+  }
+  function ttsFr(id, text) {
     try {
       var synth = window.speechSynthesis;
-      if (!synth) return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.');
+      if (!synth) { finished(id); return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
       var u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 0.9;
+      u.onend = function () { finished(id); };
+      u.onerror = function () { finished(id); };
       synth.speak(u);
-    } catch (e) { showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
+    } catch (e) { finished(id); showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
   }
+  // Un appui : écouter. Pendant la lecture : pause. En pause : reprendre.
   function speak(id, text) {
     text = text || AUDIO_TEXTS[id] || id;
+    if (playing && playing.id === id) {
+      if (!playing.paused) {
+        playing.paused = true;
+        if (playing.audio) playing.audio.pause();
+        else {
+          try { window.speechSynthesis.pause(); } catch (e) {}
+          // Certains téléphones ne savent pas mettre la voix en pause : on arrête, le prochain appui relance.
+          setTimeout(function () {
+            var synth = window.speechSynthesis;
+            if (playing && playing.id === id && playing.paused && synth && !synth.paused) { synth.cancel(); playing = null; paintSayButtons(); }
+          }, 250);
+        }
+      } else {
+        playing.paused = false;
+        if (playing.audio) { var pr = playing.audio.play(); if (pr && pr.catch) pr.catch(function () {}); }
+        else { try { window.speechSynthesis.resume(); } catch (e) {} }
+      }
+      return paintSayButtons();
+    }
     stopAudio();
-    if (audioLang() !== 'WO') return ttsFr(text);
+    playing = { id: id, audio: null, paused: false };
+    paintSayButtons();
+    if (audioLang() !== 'WO') return ttsFr(id, text);
     var a = new Audio('assets/audio/wo/' + id + '.mp3'), fellBack = false;
     var fallback = function () {
-      if (fellBack) return; fellBack = true;
+      if (fellBack || !playing || playing.id !== id) return; fellBack = true;
+      playing.audio = null;
       showToast('Audio wolof pas encore enregistré : lecture en français.');
-      ttsFr(text);
+      ttsFr(id, text);
     };
     a.onerror = fallback;
-    currentAudio = a;
-    var pr = a.play(); if (pr && pr.catch) pr.catch(fallback);
+    a.onended = function () { finished(id); };
+    playing.audio = a;
+    var pr2 = a.play(); if (pr2 && pr2.catch) pr2.catch(fallback);
   }
   function sayBtn(id, text) {
     return '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="' + id + '" data-say="' + esc(text || AUDIO_TEXTS[id] || '') + '" aria-label="Écouter" class="w-10 h-10 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>';
