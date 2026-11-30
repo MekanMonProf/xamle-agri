@@ -273,8 +273,8 @@
   function guidesList() {
     return guidesData.map(function (g) {
       return '<button type="button" onclick="openGuide(\'' + g.id + '\')" class="card w-full flex items-center gap-3.5 text-left hover:border-xamle-green transition">' +
-        '<span class="w-11 h-11 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-5 h-5"></i></span>' +
-        '<span class="flex-1"><span class="block text-[15px] font-bold">' + esc(g.title) + '</span><span class="block text-[12.5px] text-slate-600 leading-snug">' + esc(g.sub || '') + '</span></span>' +
+        '<span class="w-14 h-14 rounded-2xl ' + ficheColor(g.id) + ' flex items-center justify-center shrink-0"><i data-lucide="' + ficheIcon(g) + '" class="w-7 h-7"></i></span>' +
+        '<span class="flex-1"><span class="block text-[16px] font-bold">' + esc(g.title) + '</span><span class="block text-[12.5px] text-slate-600 leading-snug">' + esc(g.sub || '') + '</span></span>' +
         '<i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i></button>';
     }).join('');
   }
@@ -293,11 +293,26 @@
 
   function closeGuide() { appState.openGuide = null; renderFormalisation(); afterRender(); }
 
-  function ficheList(title, items, icon, color) {
+  // Icônes : chaque fiche et chaque ligne a son image, pour ceux qui lisent peu
+  var FICHE_ICONS = { gie: 'users', ninea: 'hash', rccm: 'landmark' };
+  var FICHE_COLORS = { gie: 'bg-xamle-greenPale text-xamle-green', ninea: 'bg-xamle-blueLight text-xamle-blue', rccm: 'bg-amber-100 text-amber-800' };
+  function ficheIcon(g) { return g.icon || FICHE_ICONS[g.id] || 'file-text'; }
+  function ficheColor(id) { return FICHE_COLORS[id] || 'bg-xamle-greenPale text-xamle-green'; }
+  var LINE_ICONS = [
+    [/légalement|prouver/i, 'badge-check'], [/rassurer|confiance/i, 'handshake'], [/protéger/i, 'shield-check'],
+    [/CNI|carte d'identit/i, 'id-card'], [/membre|plusieurs/i, 'users'], [/financement|subvention|crédit/i, 'hand-coins'],
+    [/compte|banque|bancaire/i, 'wallet'], [/vendre|acheteur|marché/i, 'shopping-cart'], [/factur/i, 'receipt'],
+    [/siège|adresse/i, 'map-pin'], [/résidence/i, 'house'], [/statuts/i, 'scroll-text'], [/nom et l'activité|activité/i, 'sprout']
+  ];
+  function lineIcon(t, fallback) {
+    for (var i = 0; i < LINE_ICONS.length; i++) if (LINE_ICONS[i][0].test(t)) return LINE_ICONS[i][1];
+    return fallback;
+  }
+  function ficheList(title, titleIcon, items, color, fallback) {
     if (!items || !items.length) return '';
-    return '<div class="card space-y-2"><h2 class="text-[14px] font-bold">' + title + '</h2><ul class="space-y-1.5 text-[13.5px]">' +
+    return '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="' + titleIcon + '" class="w-5 h-5 ' + color.split(' ')[1] + '"></i>' + title + '</h2><ul class="space-y-2 text-[14px]">' +
       items.map(function (t) {
-        return '<li class="flex gap-2 items-start"><i data-lucide="' + icon + '" class="w-4 h-4 ' + color + ' shrink-0 mt-0.5"></i><span>' + esc(t) + '</span></li>';
+        return '<li class="flex gap-3 items-center"><span class="w-10 h-10 rounded-xl ' + color + ' flex items-center justify-center shrink-0"><i data-lucide="' + lineIcon(t, fallback) + '" class="w-5 h-5"></i></span><span class="leading-snug">' + esc(t) + '</span></li>';
       }).join('') + '</ul></div>';
   }
 
@@ -307,15 +322,16 @@
     if (!g) { appState.openGuide = null; return renderFormalisation(); }
     $('main-content').innerHTML =
       '<div class="space-y-3.5">' +
-        '<div class="flex items-center gap-1"><button type="button" onclick="closeGuide()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="text-[17px] font-extrabold">' + esc(g.title) + '</h1></div>' +
+        '<div class="flex items-center gap-2"><button type="button" onclick="closeGuide()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
+          '<span class="w-12 h-12 rounded-2xl ' + ficheColor(g.id) + ' flex items-center justify-center shrink-0"><i data-lucide="' + ficheIcon(g) + '" class="w-6 h-6"></i></span><h1 class="text-[18px] font-extrabold">' + esc(g.title) + '</h1></div>' +
         (g.sub ? '<p class="text-[14px] text-slate-700">' + esc(g.sub) + '</p>' : '') +
         '<div class="flex items-center gap-3 p-3 bg-xamle-green rounded-2xl text-white">' +
           '<button type="button" onclick="showToast(\'Audio wolof à enregistrer par l\\\'équipe.\')" aria-label="Écouter en wolof" class="w-11 h-11 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="play" class="w-5 h-5"></i></button>' +
           '<span class="flex-1 text-[14px] font-semibold">Écouter en wolof</span><span class="text-[12px] opacity-90">audio à venir</span></div>' +
-        ficheList('Pourquoi c\'est utile', g.why, 'check', 'text-xamle-green') +
-        ficheList('Ce qu\'il faut préparer', g.prepare, 'file-text', 'text-xamle-blue') +
-        (g.cost ? '<div class="p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium">' + esc(g.cost) + '</div>' : '') +
-        '<button type="button" onclick="openDossier()" class="btn-primary w-full">' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Le faire à distance') + '</button>' +
+        ficheList('Pourquoi c\'est utile', 'thumbs-up', g.why, 'bg-xamle-greenPale text-xamle-green', 'check') +
+        ficheList('Ce qu\'il faut préparer', 'clipboard-list', g.prepare, 'bg-xamle-blueLight text-xamle-blue', 'file-text') +
+        (g.cost ? '<div class="flex items-center gap-3 p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium"><i data-lucide="coins" class="w-6 h-6 shrink-0"></i><span>' + esc(g.cost) + '</span></div>' : '') +
+        '<button type="button" onclick="openDossier()" class="btn-primary w-full gap-2"><i data-lucide="smartphone" class="w-5 h-5"></i>' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Le faire à distance') + '</button>' +
         '<p class="text-[11.5px] text-slate-500 text-center">Informations générales, à valider par l\'équipe XAMLE AGRI.</p>' +
       '</div>';
   }
@@ -1141,7 +1157,7 @@
     if (r.sae && r.sae.length) saeData = r.sae;
     if (r.guides && r.guides.length) guidesData = X.guides.map(function (g) {
       var rg = r.guides.filter(function (x) { return x.id === g.id; })[0] || {};
-      return { id: g.id, title: rg.title || g.title, sub: rg.sub || g.sub, why: rg.why || g.why, prepare: rg.prepare || g.prepare, cost: rg.cost || g.cost };
+      return { id: g.id, icon: g.icon, title: rg.title || g.title, sub: rg.sub || g.sub, why: rg.why || g.why, prepare: rg.prepare || g.prepare, cost: rg.cost || g.cost };
     });
     if (r.products && r.products.length) productsData = (appState.publishedProducts || []).concat(r.products);
     // On ne redessine pas sous une fenêtre ouverte ni pendant une saisie.

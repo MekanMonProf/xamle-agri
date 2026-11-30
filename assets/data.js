@@ -246,6 +246,7 @@ window.XAMLE_DATA = {
     "guides": [
         {
             "id": "gie",
+        "icon": "users",
             "title": "Le GIE",
             "sub": "Travailler à plusieurs, avec une existence officielle.",
             "why": [
@@ -263,6 +264,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "ninea",
+        "icon": "hash",
             "title": "Le NINEA",
             "sub": "Le numéro qui identifie votre activité auprès de l'État.",
             "why": [
@@ -279,6 +281,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "rccm",
+        "icon": "landmark",
             "title": "Le RCCM",
             "sub": "L'inscription officielle de votre structure au registre du commerce.",
             "why": [
