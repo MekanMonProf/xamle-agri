@@ -342,6 +342,7 @@
    * envoyé à Supabase quand la connexion par SMS sera branchée.
    * --------------------------------------------------------------- */
   var DOSSIER_STEPS = ['Diagnostic', 'Informations', 'Pièces', 'Envoi'];
+  var SUIVI_ICONS = ['send', 'user-check', 'wallet', 'landmark', 'file-check'];
   var SUIVI = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès des administrations', 'Documents disponibles'];
   var STATUTS = {
     SEUL: { nom: 'Entreprise individuelle', min: 1 },
@@ -397,18 +398,52 @@
       '<button type="button" onclick="openDossier()" class="w-full min-h-[48px] rounded-xl bg-white text-xamle-green font-extrabold text-[15px]">' + label + '</button></section>';
   }
 
+  // Chaque étape et chaque choix a son image, pour ceux qui lisent peu
+  var STEP_ICONS = ['users', 'user-pen', 'camera', 'send'];
+  var ACTIVITES = [['Maraîchage', 'carrot'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
+    ['Pisciculture', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
+
   function stepper(step) {
-    return '<div class="space-y-1.5"><div class="flex justify-between text-[12.5px] text-slate-600"><span>Étape ' + step + ' sur 4 · ' + DOSSIER_STEPS[step - 1] + '</span><span class="font-semibold text-xamle-green">' + Math.round((step - 1) / 4 * 100) + ' %</span></div>' +
-      '<div class="grid grid-cols-4 gap-1.5">' + DOSSIER_STEPS.map(function (_, i) {
-        return '<span class="h-1.5 rounded-full ' + (i < step ? 'bg-xamle-green' : 'bg-slate-200') + '"></span>';
-      }).join('') + '</div></div>';
+    return '<div class="flex items-start justify-between px-1">' + DOSSIER_STEPS.map(function (lbl, i) {
+      var n = i + 1, done = n < step, cur = n === step;
+      return (i ? '<span class="flex-1 h-1 mt-[22px] mx-1 rounded-full ' + (done || cur ? 'bg-xamle-green' : 'bg-slate-200') + '"></span>' : '') +
+        '<span class="flex flex-col items-center gap-1 w-14"><span class="w-11 h-11 rounded-full flex items-center justify-center ' +
+        (done ? 'bg-xamle-green text-white' : cur ? 'bg-xamle-green text-white ring-4 ring-xamle-greenPale' : 'bg-slate-100 text-slate-400') + '">' +
+        '<i data-lucide="' + (done ? 'check' : STEP_ICONS[i]) + '" class="w-5 h-5"></i></span>' +
+        '<span class="text-[10.5px] text-center leading-tight ' + (cur ? 'font-bold text-xamle-green' : 'text-slate-500') + '">' + lbl + '</span></span>';
+    }).join('') + '</div>';
   }
 
-  function choice(field, value, label, current, sub) {
+  // Lecture à voix haute (voix du téléphone, en français ; le wolof viendra avec les audios de l'équipe)
+  function speak(text) {
+    try {
+      var synth = window.speechSynthesis;
+      if (!synth) return showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.');
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 0.9;
+      synth.speak(u);
+    } catch (e) { showToast('La lecture à voix haute n\'est pas disponible sur ce téléphone.'); }
+  }
+  function sayBtn(text) {
+    return '<button type="button" onclick="speak(this.dataset.say)" data-say="' + esc(text) + '" aria-label="Écouter la question" class="w-10 h-10 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>';
+  }
+  function qTitle(icon, title, say) {
+    return '<div class="flex items-center gap-2.5"><span class="w-10 h-10 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
+      '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + sayBtn(say || title) + '</div>';
+  }
+  // Pictogramme « nombre de personnes » : 1, 3 ou 5 silhouettes
+  function people(n, on) {
+    var out = '';
+    for (var i = 0; i < n; i++) out += '<i data-lucide="user-round" class="w-5 h-5 -mx-[3px]' + (i === 4 ? ' opacity-60' : '') + '"></i>';
+    return '<span class="w-[76px] h-14 rounded-xl flex items-center justify-center shrink-0 ' + (on ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + '">' + out + (n === 5 ? '<span class="text-[13px] font-extrabold ml-0.5">+</span>' : '') + '</span>';
+  }
+  function choice(field, value, label, current, sub, visual) {
     var on = current === value;
-    return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'' + field + '\',\'' + value + '\', true)" class="w-full text-left p-3 rounded-xl border-2 transition ' +
-      (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '"><span class="block text-[14px] font-bold">' + label + '</span>' +
-      (sub ? '<span class="block text-[12px] text-slate-600">' + sub + '</span>' : '') + '</button>';
+    return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'' + field + '\',\'' + value + '\', true)" class="w-full text-left p-2.5 rounded-2xl border-2 transition flex items-center gap-3 ' +
+      (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' + (visual || '') +
+      '<span class="flex-1"><span class="block text-[15px] font-bold">' + label + '</span>' +
+      (sub ? '<span class="block text-[12px] text-slate-600">' + sub + '</span>' : '') + '</span>' +
+      '<span class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ' + (on ? 'border-xamle-green bg-xamle-green text-white' : 'border-slate-300') + '">' + (on ? '<i data-lucide="check" class="w-4 h-4"></i>' : '') + '</span></button>';
   }
 
   function renderDossier() {
@@ -423,44 +458,52 @@
 
   function dossierNav(d) {
     return '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
-      (d.step > 1 ? '<button type="button" onclick="dossierMove(-1)" class="btn-outline">Retour</button>' : '<span></span>') +
-      (d.step < 4 ? '<button type="button" onclick="dossierMove(1)" class="btn-primary !min-h-[48px]">Suivant</button>'
-                  : '<button type="button" onclick="dossierSubmit()" class="btn-primary !min-h-[48px]">Envoyer mon dossier</button>') + '</div>';
+      (d.step > 1 ? '<button type="button" onclick="dossierMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' : '<span></span>') +
+      (d.step < 4 ? '<button type="button" onclick="dossierMove(1)" class="btn-primary !min-h-[48px] gap-1.5">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
+                  : '<button type="button" onclick="dossierSubmit()" class="btn-primary !min-h-[48px] gap-1.5"><i data-lucide="send" class="w-5 h-5"></i>Envoyer</button>') + '</div>';
   }
 
   function dossierStep1(d) {
     var st = STATUTS[d.membresCat];
-    return '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Combien de personnes dans votre activité ?</h2>' +
-        choice('membresCat', 'SEUL', 'Je travaille seul(e)', d.membresCat) +
-        choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association de producteurs') +
-        choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs') + '</div>' +
-      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Votre activité principale</h2>' +
-        '<label class="block"><span class="sr-only">Activité</span><select class="field-sm" onchange="dossierSet(\'activite\', this.value)">' +
-          ['Maraîchage', 'Céréales locales', 'Élevage', 'Aviculture', 'Pisciculture', 'Apiculture', 'Transformation'].map(function (a) {
-            return '<option' + (a === d.activite ? ' selected' : '') + '>' + a + '</option>';
-          }).join('') + '</select></label></div>' +
-      (st ? '<div class="p-3 rounded-xl bg-xamle-blueLight/70 border border-xamle-blue/25"><p class="text-[11px] font-bold uppercase text-xamle-blue">Statut conseillé</p>' +
-        '<p class="text-[15px] font-extrabold">' + st.nom + '</p><p class="text-[12px] text-slate-600 mt-0.5">Un conseiller le confirmera avec vous. Frais : [à définir par l\'équipe]</p></div>' : '');
+    return '<div class="card space-y-2.5">' + qTitle('users', 'Combien de personnes dans votre activité ?', 'Combien de personnes dans votre activité ? Seul, de 2 à 10, ou plus de 10.') +
+        choice('membresCat', 'SEUL', 'Je travaille seul(e)', d.membresCat, '', people(1, d.membresCat === 'SEUL')) +
+        choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association', people(3, d.membresCat === 'PETIT')) +
+        choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs', people(5, d.membresCat === 'GRAND')) + '</div>' +
+      '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'Quelle est votre activité principale ? Touchez l\'image.') +
+        '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
+          var on = a[0] === d.activite;
+          return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'activite\',\'' + a[0].replace(/'/g, "\\'") + '\', true)" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+            '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
+            '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
+        }).join('') + '</div></div>' +
+      (st ? '<div class="p-3 rounded-xl bg-xamle-blueLight/70 border border-xamle-blue/25 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-white text-xamle-blue flex items-center justify-center shrink-0"><i data-lucide="' + (d.membresCat === 'SEUL' ? 'user-round' : 'users') + '" class="w-6 h-6"></i></span><span class="flex-1"><span class="block text-[11px] font-bold uppercase text-xamle-blue">Statut conseillé</span>' +
+        '<span class="block text-[15px] font-extrabold">' + st.nom + '</span><span class="block text-[12px] text-slate-600 mt-0.5">Un conseiller le confirmera avec vous. Frais : [à définir par l\'équipe]</span></span></div>' : '');
   }
 
   function dossierStep2(d) {
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var many = d.membresCat !== 'SEUL';
-    return '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">' + (many ? 'Votre groupement' : 'Votre activité') + '</h2>' +
-        '<label class="block"><span class="field-label">' + (many ? 'Nom du groupement' : 'Nom de l\'activité (facultatif)') + '</span><input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto"></label>' +
-        '<label class="block"><span class="field-label">Commune / région</span><input class="field-sm" value="' + esc(d.commune) + '" oninput="dossierSet(\'commune\', this.value)"></label>' +
-        '<label class="block"><span class="field-label">Adresse du siège (quartier, village)</span><input class="field-sm" value="' + esc(d.adresse) + '" oninput="dossierSet(\'adresse\', this.value)"></label></div>' +
-      '<div class="card space-y-2.5"><div class="flex items-center justify-between"><h2 class="text-[15px] font-bold">' + (many ? 'Les membres' : 'Vous') + '</h2>' +
-        (many ? '<span class="text-[12px] text-slate-600">' + d.membres.length + ' (minimum ' + st.min + ')</span>' : '') + '</div>' +
+    return '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'sprout', many ? 'Votre groupement' : 'Votre activité', many ? 'Donnez le nom du groupement, la commune et le quartier ou village du siège.' : 'Donnez le nom de votre activité, la commune et votre quartier ou village.') +
+        iconField('tag', many ? 'Nom du groupement' : 'Nom de l\'activité (facultatif)', '<input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto">') +
+        iconField('map', 'Commune / région', '<input class="field-sm" value="' + esc(d.commune) + '" oninput="dossierSet(\'commune\', this.value)">') +
+        iconField('map-pin', 'Adresse du siège (quartier, village)', '<input class="field-sm" value="' + esc(d.adresse) + '" oninput="dossierSet(\'adresse\', this.value)">') + '</div>' +
+      '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'user-round', many ? 'Les membres' + ' <span class="text-[12px] font-semibold text-slate-600">· ' + d.membres.length + ' (minimum ' + st.min + ')</span>' : 'Vous', many ? 'Écrivez le nom et le téléphone de chaque membre. Il faut au moins ' + st.min + ' membres.' : 'Écrivez votre nom et votre téléphone.') +
         d.membres.map(function (m, i) {
           return '<div class="p-2.5 rounded-xl bg-xamle-bg border border-slate-200 space-y-2">' +
             '<div class="flex items-center justify-between"><span class="text-[12px] font-bold text-slate-600">' + (i === 0 ? (many ? 'Membre 1 (vous)' : 'Vos coordonnées') : 'Membre ' + (i + 1)) + '</span>' +
             (i > 0 ? '<button type="button" onclick="dossierRemoveMember(' + i + ')" aria-label="Retirer ce membre" class="p-1 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>' : '') + '</div>' +
-            '<input class="field-sm" aria-label="Nom complet" placeholder="Nom complet" value="' + esc(m.nom) + '" oninput="dossierMember(' + i + ', \'nom\', this.value)">' +
-            '<input class="field-sm" type="tel" inputmode="tel" aria-label="Téléphone" placeholder="Téléphone" value="' + esc(m.tel) + '" oninput="dossierMember(' + i + ', \'tel\', this.value)"></div>';
+            inlineIcon('user-round', '<input class="field-sm" aria-label="Nom complet" placeholder="Nom complet" value="' + esc(m.nom) + '" oninput="dossierMember(' + i + ', \'nom\', this.value)">') +
+            inlineIcon('phone', '<input class="field-sm" type="tel" inputmode="tel" aria-label="Téléphone" placeholder="Téléphone" value="' + esc(m.tel) + '" oninput="dossierMember(' + i + ', \'tel\', this.value)">') + '</div>';
         }).join('') +
         (many ? '<button type="button" onclick="dossierAddMember()" class="btn-outline w-full flex items-center justify-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> Ajouter un membre</button>' : '') +
       '</div>';
+  }
+
+  function iconField(icon, label, input) {
+    return '<label class="block"><span class="field-label flex items-center gap-1.5"><i data-lucide="' + icon + '" class="w-4 h-4 text-xamle-green"></i>' + label + '</span>' + input + '</label>';
+  }
+  function inlineIcon(icon, input) {
+    return '<div class="flex items-center gap-2"><span class="w-9 h-9 rounded-lg bg-white border border-slate-200 text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-4 h-4"></i></span>' + input + '</div>';
   }
 
   function photoSlot(key, label, d) {
@@ -473,29 +516,43 @@
   }
 
   function dossierStep3(d) {
-    return '<p class="text-[13px] text-slate-600">Photographiez chaque document à plat, en pleine lumière, sans reflet.</p>' +
-      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Pièce d\'identité (CNI)</h2>' +
+    return '<div class="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-slate-600">' +
+        [['layout-panel-top', 'À plat'], ['sun', 'En pleine lumière'], ['scan-eye', 'Bien lisible']].map(function (t) {
+          return '<span class="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-slate-200"><i data-lucide="' + t[0] + '" class="w-6 h-6 text-amber-600"></i>' + t[1] + '</span>';
+        }).join('') + '</div>' +
+      '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'Prenez en photo la carte d\'identité de chaque membre. Posez la carte à plat, en pleine lumière.') +
         d.membres.map(function (m, i) { return photoSlot('cni-' + i, 'CNI — ' + (m.nom || ('Membre ' + (i + 1))), d); }).join('') + '</div>' +
-      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span></h2>' +
+      '<div class="card space-y-2.5">' + qTitle('house', 'Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span>', 'Si vous l\'avez, prenez en photo un certificat de résidence. Ce n\'est pas obligatoire.') +
         photoSlot('autre', 'Certificat de résidence ou autre', d) + '</div>';
   }
 
   function dossierStep4(d) {
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var nbPhotos = d.membres.filter(function (_, i) { return d.pieces['cni-' + i]; }).length;
-    return '<div class="card space-y-1.5 text-[13px]"><h2 class="text-[15px] font-bold mb-1">Récapitulatif</h2>' +
-        row('Statut demandé', esc(st.nom)) + row('Nom', esc(d.nom || '—')) + row('Activité', esc(d.activite)) +
-        row('Lieu', esc(d.commune)) + row('Membres', String(d.membres.length)) + row('CNI en photo', nbPhotos + ' sur ' + d.membres.length) + '</div>' +
-      '<div class="card space-y-2.5"><h2 class="text-[15px] font-bold">Paiement des frais</h2>' +
+    var act = ACTIVITES.filter(function (a) { return a[0] === d.activite; })[0];
+    return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'Vérifiez votre dossier : ' + st.nom + ', ' + (d.nom || '') + ', ' + d.activite + ', ' + d.commune + ', ' + d.membres.length + ' membres.') +
+        '<div class="grid grid-cols-2 gap-2">' +
+          recapTile(d.membresCat === 'SEUL' ? 'user-round' : 'users', 'Statut', st.nom.split(' (')[0]) + recapTile('tag', 'Nom', d.nom || '—') +
+          recapTile(act ? act[1] : 'sprout', 'Activité', d.activite) + recapTile('map-pin', 'Lieu', d.commune) +
+          recapTile('users', 'Membres', String(d.membres.length)) + recapTile('id-card', 'CNI en photo', nbPhotos + ' sur ' + d.membres.length, nbPhotos < d.membres.length) +
+        '</div></div>' +
+      '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'Rien à payer maintenant. Choisissez Wave ou Orange Money : le conseiller vous enverra la demande de paiement après vérification.') +
         '<p class="text-[12.5px] text-slate-600">Rien à payer maintenant : après vérification de votre dossier, le conseiller vous envoie la demande de paiement.</p>' +
         '<div class="grid grid-cols-2 gap-2">' +
           ['WAVE', 'ORANGE_MONEY'].map(function (pid) {
             var on = d.paiement === pid;
-            return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="p-2.5 rounded-xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' + (pid === 'WAVE' ? 'Wave' : 'Orange Money') + '</button>';
+            var wave = pid === 'WAVE';
+            return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+              '<span class="w-12 h-12 rounded-full flex items-center justify-center text-white ' + (wave ? 'bg-[#1DC8F2]' : 'bg-[#FF7900]') + '"><i data-lucide="' + (wave ? 'waves' : 'smartphone') + '" class="w-6 h-6"></i></span>' + (wave ? 'Wave' : 'Orange Money') + '</button>';
           }).join('') + '</div>' +
-        '<label class="block"><span class="field-label">Numéro pour le paiement</span><input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)"></label></div>' +
-      '<label class="card flex gap-3 items-start cursor-pointer"><input type="checkbox" class="mt-1 w-5 h-5 accent-[#2F6F6E] shrink-0" ' + (d.autorisation ? 'checked' : '') + ' onchange="dossierSet(\'autorisation\', this.checked)">' +
-        '<span class="text-[13px]">J\'autorise XAMLE AGRI à effectuer les démarches de formalisation en mon nom (et au nom des membres) et à transmettre ces documents aux administrations concernées.</span></label>';
+        iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>' +
+      '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'J\'autorise XAMLE AGRI à faire les démarches de formalisation à ma place et à transmettre mes documents aux administrations. Cochez la case pour accepter.') +
+      '<label class="flex gap-3 items-start cursor-pointer p-2.5 rounded-xl ' + (d.autorisation ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '"><input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (d.autorisation ? 'checked' : '') + ' onchange="dossierSet(\'autorisation\', this.checked, true)">' +
+        '<span class="text-[13px]">J\'autorise XAMLE AGRI à effectuer les démarches de formalisation en mon nom (et au nom des membres) et à transmettre ces documents aux administrations concernées.</span></label></div>';
+  }
+  function recapTile(icon, label, value, warn) {
+    return '<div class="flex items-center gap-2 p-2 rounded-xl ' + (warn ? 'bg-amber-50 border border-amber-200' : 'bg-xamle-bg') + '"><span class="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 ' + (warn ? 'text-amber-700' : 'text-xamle-green') + '"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
+      '<span class="min-w-0"><span class="block text-[10.5px] text-slate-500">' + label + '</span><span class="block text-[12.5px] font-bold leading-tight break-words">' + esc(value) + '</span></span></div>';
   }
 
   function dossierSuivi(d) {
@@ -507,7 +564,7 @@
       '<ol class="card !py-1">' + SUIVI.map(function (s, i) {
         var state = i < d.suivi ? 'done' : i === d.suivi ? 'current' : 'todo';
         var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
-          : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-500') + '">' + (i + 1) + '</span>';
+          : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-400') + '"><i data-lucide="' + SUIVI_ICONS[i] + '" class="w-4 h-4"></i></span>';
         return '<li class="flex gap-3 items-center py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
           '<span class="text-[14px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + s + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
       }).join('') + '</ol>' +
@@ -515,7 +572,7 @@
         (finished
           ? docList(d).map(function (doc) {
               return '<button type="button" onclick="openSpecimen(\'' + doc.id + '\')" class="track-row w-full text-left">' +
-                '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="file-text" class="w-4 h-4"></i></span>' +
+                '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + (doc.icon || 'file-text') + '" class="w-4 h-4"></i></span>' +
                 '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + doc.title + '</span><span class="block text-[11.5px] text-slate-500">' + doc.sub + '</span></span>' +
                 '<span class="text-[11.5px] font-bold text-xamle-green shrink-0">Ouvrir →</span></button>';
             }).join('')
@@ -534,12 +591,12 @@
     var isGie = d.membresCat === 'PETIT', isCoop = d.membresCat === 'GRAND';
     var docs = [];
     if (isGie || isCoop) {
-      docs.push({ id: 'statuts', title: isCoop ? 'Statuts de la coopérative' : 'Statuts du GIE', sub: 'Signés par les ' + d.membres.length + ' membres' });
-      docs.push({ id: 'pv', title: 'Procès-verbal de l\'assemblée constitutive', sub: 'Création et désignation de l\'administrateur' });
-      docs.push({ id: 'membres', title: 'Liste des membres', sub: d.membres.length + ' membres' });
+      docs.push({ id: 'statuts', icon: 'scroll-text', title: isCoop ? 'Statuts de la coopérative' : 'Statuts du GIE', sub: 'Signés par les ' + d.membres.length + ' membres' });
+      docs.push({ id: 'pv', icon: 'file-pen', title: 'Procès-verbal de l\'assemblée constitutive', sub: 'Création et désignation de l\'administrateur' });
+      docs.push({ id: 'membres', icon: 'users', title: 'Liste des membres', sub: d.membres.length + ' membres' });
     }
-    docs.push({ id: 'rccm', title: 'Immatriculation au RCCM', sub: 'Registre du commerce et du crédit mobilier' });
-    docs.push({ id: 'ninea', title: 'Attestation NINEA', sub: 'Numéro d\'identification national' });
+    docs.push({ id: 'rccm', icon: 'landmark', title: 'Immatriculation au RCCM', sub: 'Registre du commerce et du crédit mobilier' });
+    docs.push({ id: 'ninea', icon: 'hash', title: 'Attestation NINEA', sub: 'Numéro d\'identification national' });
     return docs;
   }
 
@@ -1137,7 +1194,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, openGuide: openGuide, closeGuide: closeGuide,
-    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, setProvider: setProvider, setPhonePay: setPhonePay,
+    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, speak: speak, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,
