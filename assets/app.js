@@ -449,7 +449,8 @@
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
     'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
-    'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.'
+    'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.',
+    'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.'
   };
   function ficheText(g) {
     return g.title + '. ' + (g.sub || '') + ' Pourquoi c\'est utile : ' + (g.why || []).join('. ') + '. Ce qu\'il faut préparer : ' + (g.prepare || []).join('. ') + '.';
@@ -1325,7 +1326,7 @@
   function isSimple() { return appState.mode === 'SIMPLE' && appState.userRole === 'PRODUCTEUR'; }
   function setMode(m) {
     var first = !appState.mode;
-    stopAudio(); appState.mode = m; appState.simpleSell = null; saveNow();
+    stopAudio(); appState.mode = m; appState.simpleSell = null; appState.simpleView = null; saveNow();
     updateModeLabel();
     switchTab('accueil');
     if (!first) showToast(m === 'SIMPLE' ? 'Version simple activée.' : 'Version complète activée.');
@@ -1366,6 +1367,7 @@
 
   function renderSimpleHome() {
     if (appState.simpleSell) return renderSell();
+    if (appState.simpleView === 'offres') return renderMyOffers();
     var ds = dossierState(), d = appState.dossier;
     var dossierBadge = ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
       : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
@@ -1379,7 +1381,7 @@
         '<div class="grid grid-cols-2 gap-3">' +
           simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser') +
           simpleTile('openDossier()', 'assistance', 'folder-open', 'Mon dossier', 'h-dossier', dossierBadge) +
-          simpleTile('startSell()', 'b2b', 'shopping-basket', 'Vendre ma récolte', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
+          simpleTile('openSales()', 'b2b', 'shopping-basket', 'Vendre ma récolte', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
           simpleTile('callAdvisor()', 'opportunites', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
         (aide ? '<div class="p-3.5 rounded-3xl bg-amber-50 border-2 border-amber-200 space-y-2.5">' +
@@ -1454,7 +1456,8 @@
         '<div class="p-5 rounded-3xl bg-xamle-green text-white text-center space-y-2"><span class="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center"><i data-lucide="party-popper" class="w-8 h-8"></i></span>' +
         '<p class="text-[19px] font-extrabold">Offre publiée !</p><p class="text-[13.5px] opacity-90">Les acheteurs peuvent la voir.</p>' +
         '<div class="flex justify-center">' + sayBtn('v-publie') + '</div></div>' +
-        '<button type="button" onclick="sellDone()" class="btn-primary w-full gap-2"><i data-lucide="house" class="w-5 h-5"></i>Retour à l\'accueil</button></div>';
+        '<button type="button" onclick="showMyOffers()" class="btn-primary w-full gap-2"><i data-lucide="shopping-basket" class="w-5 h-5"></i>Voir mes offres</button>' +
+        '<button type="button" onclick="sellDone()" class="btn-outline w-full gap-2"><i data-lucide="house" class="w-5 h-5"></i>Retour à l\'accueil</button></div>';
       return;
     }
     var body = '';
@@ -1486,7 +1489,49 @@
     }).join('') + '</div>';
     $('main-content').innerHTML = '<div class="space-y-3.5">' + head + steps + body + nav + '</div>';
   }
-  function sellDone() { stopAudio(); appState.simpleSell = null; switchTab('accueil'); }
+  function sellDone() { stopAudio(); appState.simpleSell = null; appState.simpleView = null; switchTab('accueil'); }
+
+  /* Mes offres : ce que la personne a mis en vente */
+  function openSales() {
+    stopAudio();
+    if (!(appState.publishedProducts || []).length) return startSell();
+    appState.simpleView = 'offres'; appState.confirmRemove = null;
+    $('main-content').scrollTop = 0; renderMyOffers(); afterRender();
+  }
+  function showMyOffers() { stopAudio(); appState.simpleSell = null; openSales(); }
+  function closeOffers() { stopAudio(); appState.simpleView = null; appState.confirmRemove = null; switchTab('accueil'); }
+  function askRemoveOffer(id) { appState.confirmRemove = id; renderMyOffers(); afterRender(); }
+  function removeOffer(id) {
+    appState.publishedProducts = (appState.publishedProducts || []).filter(function (x) { return x.id !== id; });
+    productsData = productsData.filter(function (x) { return x.id !== id; });
+    appState.confirmRemove = null; saveNow(); stopAudio();
+    if (!appState.publishedProducts.length) { appState.simpleView = null; switchTab('accueil'); }
+    else { renderMyOffers(); afterRender(); }
+    showToast('Offre retirée.');
+  }
+  function renderMyOffers() {
+    var list = appState.publishedProducts || [];
+    $('main-content').innerHTML = '<div class="space-y-3.5">' +
+      '<div class="flex items-center gap-2"><button type="button" onclick="closeOffers()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
+        '<h1 class="flex-1 text-[17px] font-extrabold">Mes offres <span class="text-slate-500 font-bold">(' + list.length + ')</span></h1>' + sayBtn('o-titre') + '</div>' +
+      list.map(function (o) {
+        var asking = appState.confirmRemove === o.id;
+        var say = o.title + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' kilos, à ' + Number(o.price).toLocaleString('fr-FR') + ' francs le kilo.';
+        return '<div class="card space-y-3">' +
+          '<div class="flex items-center gap-3"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-7 h-7"></i></span>' +
+            '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
+            '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' + recapTile('scale', 'Quantité', Number(o.stock).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>' +
+          (asking
+            ? '<div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-[13.5px] font-bold text-red-800">Retirer cette offre ?</p><div class="grid grid-cols-2 gap-2">' +
+                '<button type="button" onclick="askRemoveOffer(null)" class="btn-outline !min-h-[44px]">Non</button>' +
+                '<button type="button" onclick="removeOffer(\'' + o.id + '\')" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-2xl bg-red-700 text-white font-bold"><i data-lucide="trash-2" class="w-4 h-4"></i>Oui, retirer</button></div></div>'
+            : '<button type="button" onclick="askRemoveOffer(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl border border-slate-300 bg-white text-slate-700 font-bold text-[14px]"><i data-lucide="circle-check-big" class="w-5 h-5"></i>Vendu ? Retirer l\'offre</button>') +
+        '</div>';
+      }).join('') +
+      '<button type="button" onclick="startSell()" class="btn-primary w-full gap-2"><i data-lucide="plus" class="w-5 h-5"></i>Vendre un autre produit</button>' +
+    '</div>';
+  }
 
   /* ---------------------------------------------------------------
    * Réinitialisation de la démo
@@ -1510,7 +1555,8 @@
     openContractModal: openContractModal, updateContractTotal: updateContractTotal, confirmB2BContract: confirmB2BContract,
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
-    setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor
+    setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
+    openSales: openSales, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
