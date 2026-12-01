@@ -442,7 +442,7 @@
     'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
     'h-dossier': 'Mon dossier : voyez où en est votre dossier et ouvrez vos documents.',
-    'h-vendre': 'Vendre ma récolte : proposez votre produit aux acheteurs.',
+    'h-vendre': 'Marché : vendez votre récolte aux acheteurs et voyez vos offres.',
     'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
     'h-aide': 'Une aide qui peut vous intéresser. Touchez pour en parler à un conseiller.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit.',
@@ -1381,7 +1381,7 @@
         '<div class="grid grid-cols-2 gap-3">' +
           simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser') +
           simpleTile('openDossier()', 'assistance', 'folder-open', 'Mon dossier', 'h-dossier', dossierBadge) +
-          simpleTile('openSales()', 'b2b', 'shopping-basket', 'Vendre ma récolte', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
+          simpleTile('openSales()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
           simpleTile('callAdvisor()', 'opportunites', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
         (aide ? '<div class="p-3.5 rounded-3xl bg-amber-50 border-2 border-amber-200 space-y-2.5">' +
@@ -1449,7 +1449,7 @@
   }
   function renderSell() {
     var s2 = appState.simpleSell, act = ACTIVITES.filter(function (a) { return a[0] === s2.cat; })[0];
-    var head = '<div class="flex items-center gap-2"><button type="button" onclick="sellMove(-1)" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Vendre ma récolte</h1>' + audioToggle() + '</div>';
+    var head = '<div class="flex items-center gap-2"><button type="button" onclick="sellMove(-1)" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Marché</h1>' + audioToggle() + '</div>';
     if (s2.step === 5) {
       $('main-content').innerHTML = '<div class="space-y-4">' + head +
         '<div class="p-5 rounded-3xl bg-xamle-green text-white text-center space-y-2"><span class="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center"><i data-lucide="party-popper" class="w-8 h-8"></i></span>' +
