@@ -1400,7 +1400,6 @@
         : '<button type="button" onclick="showToast(\'Numéro du conseiller à définir par l\\\'équipe.\')" class="w-full flex items-center justify-center gap-3 min-h-[60px] rounded-2xl text-white text-[17px] font-extrabold opacity-80 ' + cls + '"><i data-lucide="' + icon + '" class="w-6 h-6"></i>' + label + '</button>';
     };
     openModal('<div class="space-y-3.5"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Appeler un conseiller</h2>' + closeBtn() + '</div>' +
-      '<p class="flex items-center gap-2 text-[13.5px] text-slate-600"><i data-lucide="clock" class="w-4 h-4"></i>' + esc(c.horaires || 'Du lundi au samedi, 8 h – 18 h') + '</p>' +
       btn(tel ? 'tel:' + tel : '', 'phone', 'bg-xamle-green', 'Appeler') +
       btn(wa ? 'https://wa.me/' + wa : '', 'message-circle', 'bg-[#25D366]', 'WhatsApp') +
       (tel ? '<p class="text-center text-[15px] font-bold select-all">' + esc(c.tel) + '</p>' : '') + '</div>');

@@ -1,6 +1,6 @@
 /* XAMLE AGRI — données de démonstration (fictives ou à confirmer). Modifiez ce fichier pour mettre à jour le contenu. */
 window.XAMLE_DATA = {
-    "contact": { "tel": "", "whatsapp": "", "horaires": "Du lundi au samedi, 8 h – 18 h" },
+    "contact": { "tel": "", "whatsapp": "" },
     "regions": [
         "Dakar",
         "Diourbel",
