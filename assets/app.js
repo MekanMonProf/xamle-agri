@@ -209,8 +209,8 @@
   function myFile() {
     var rows = [];
     var ds = dossierState(), dd = appState.dossier;
-    if (ds === 'DRAFT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-amber-100 text-amber-800', 'Formalisation à distance', 'Dossier en préparation — étape ' + dd.step + ' sur 4', 'Continuer →', 'text-amber-800'));
-    if (ds === 'SENT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-xamle-blueLight text-xamle-blue', 'Formalisation à distance', suiviLabel(dd), 'Suivre →', 'text-xamle-blue'));
+    if (ds === 'DRAFT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-amber-100 text-amber-800', 'Ma formalisation', 'Dossier en préparation — étape ' + dd.step + ' sur 4', 'Continuer →', 'text-amber-800'));
+    if (ds === 'SENT') rows.unshift(trackRow('openDossier()', 'smartphone', 'bg-xamle-blueLight text-xamle-blue', 'Ma formalisation', suiviLabel(dd), 'Suivre →', 'text-xamle-blue'));
     (appState.publishedProducts || []).forEach(function (p) {
       rows.push(trackRow('switchTab(\'b2b\')', 'sprout', 'bg-xamle-greenPale text-xamle-green',
         'Stock publié : ' + p.title, p.stock + ' ' + p.unit + ' à ' + Number(p.price).toLocaleString('fr-FR') + ' FCFA', 'Voir →', 'text-xamle-green'));
@@ -222,7 +222,7 @@
     var body = rows.length ? rows.join('') :
       '<button type="button" onclick="openDossier()" class="track-row w-full text-left">' +
         '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="smartphone" class="w-4 h-4"></i></span>' +
-        '<span class="flex-1"><span class="block text-[13px] font-bold">Me formaliser à distance</span><span class="block text-[11.5px] text-slate-500">Sans vous déplacer, avec un conseiller XAMLE AGRI</span></span>' +
+        '<span class="flex-1"><span class="block text-[13px] font-bold">Me formaliser</span><span class="block text-[11.5px] text-slate-500">Sans vous déplacer, avec un conseiller XAMLE AGRI</span></span>' +
         '<span class="text-[11.5px] font-bold text-amber-800">Commencer →</span></button>';
     return '<section class="card space-y-2">' +
       '<div class="flex items-center justify-between"><h2 class="section-title">Mon dossier</h2>' + (rows.length ? '<span class="text-[11.5px] font-bold text-xamle-green">' + rows.length + ' en cours</span>' : '') + '</div>' +
@@ -333,13 +333,13 @@
         ficheList('Pourquoi c\'est utile', 'thumbs-up', g.why, 'bg-xamle-greenPale text-xamle-green', 'check') +
         ficheList('Ce qu\'il faut préparer', 'clipboard-list', g.prepare, 'bg-xamle-blueLight text-xamle-blue', 'file-text') +
         (g.cost ? '<div class="flex items-center gap-3 p-3 rounded-xl bg-amber-50 text-amber-900 text-[13px] font-medium"><i data-lucide="coins" class="w-6 h-6 shrink-0"></i><span>' + esc(g.cost) + '</span></div>' : '') +
-        '<button type="button" onclick="openDossier()" class="btn-primary w-full gap-2"><i data-lucide="smartphone" class="w-5 h-5"></i>' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Le faire à distance') + '</button>' +
+        '<button type="button" onclick="openDossier()" class="btn-primary w-full gap-2"><i data-lucide="smartphone" class="w-5 h-5"></i>' + (dossierState() === 'SENT' ? 'Suivre mon dossier' : 'Me formaliser') + '</button>' +
         '<p class="text-[11.5px] text-slate-500 text-center">Informations générales, à valider par l\'équipe XAMLE AGRI.</p>' +
       '</div>';
   }
 
   /* ---------------------------------------------------------------
-   * Parcours « Me formaliser à distance »
+   * Parcours « Me formaliser »
    * Le dossier est gardé dans le téléphone (appState.dossier) ; il sera
    * envoyé à Supabase quand la connexion par SMS sera branchée.
    * --------------------------------------------------------------- */
@@ -396,7 +396,7 @@
       'Sans vous déplacer : vous envoyez vos pièces en photo, un conseiller XAMLE AGRI fait les démarches pour vous.';
     return '<section class="rounded-2xl p-4 bg-xamle-green text-white space-y-3">' +
       '<div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="smartphone" class="w-6 h-6"></i></span>' +
-      '<div><h2 class="text-[17px] font-extrabold leading-tight">Me formaliser à distance</h2><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + esc(sub) + '</p></div></div>' +
+      '<div><h2 class="text-[17px] font-extrabold leading-tight">Me formaliser</h2><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + esc(sub) + '</p></div></div>' +
       '<button type="button" onclick="openDossier()" class="w-full min-h-[48px] rounded-xl bg-white text-xamle-green font-extrabold text-[15px]">' + label + '</button></section>';
   }
 
@@ -586,7 +586,7 @@
   function renderDossier() {
     var d = dossier();
     var head = '<div class="flex items-center gap-1"><button type="button" onclick="closeDossier()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser à distance</h1>' + audioToggle() + '</div>';
+      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser</h1>' + audioToggle() + '</div>';
     var html;
     if (d.envoyeLe) html = head + dossierSuivi(d);
     else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d);
