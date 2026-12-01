@@ -93,7 +93,9 @@
     });
     var main = $('main-content');
     main.scrollTop = 0;
-    if (tabName === 'accueil') renderAccueil();
+    document.body.classList.toggle('mode-simple', isSimple() || (!appState.mode && appState.userRole === 'PRODUCTEUR'));
+    if (!appState.mode && appState.userRole === 'PRODUCTEUR') { renderModeChoice(); afterRender(); return; }
+    if (tabName === 'accueil') { if (isSimple()) renderSimpleHome(); else renderAccueil(); }
     else if (tabName === 'formalisation') renderFormalisation();
     else if (tabName === 'assistance') renderAssistance();
     else if (tabName === 'b2b') renderB2B();
@@ -385,7 +387,7 @@
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender();
   }
-  function closeDossier() { stopAudio(); appState.openDossier = false; renderFormalisation(); afterRender(); }
+  function closeDossier() { stopAudio(); appState.openDossier = false; if (isSimple()) return switchTab('accueil'); renderFormalisation(); afterRender(); }
 
   function remoteHero() {
     var st = dossierState(), d = appState.dossier;
@@ -434,7 +436,20 @@
     'suivi-2': 'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
     'suivi-3': 'Paiement reçu. Le conseiller dépose votre dossier auprès des administrations.',
     'suivi-4': 'Vos documents sont en cours de préparation. Vous serez prévenu dès qu\'ils seront prêts.',
-    'suivi-fin': 'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application.'
+    'suivi-fin': 'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application.',
+    'mode-choix': 'Bienvenue sur XAMLE AGRI. Si vous lisez bien, touchez le livre. Si vous préférez écouter, touchez l\'oreille.',
+    'mode-lire': 'Je lis bien : la version complète, avec tous les écrans.',
+    'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
+    'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
+    'h-dossier': 'Mon dossier : voyez où en est votre dossier et ouvrez vos documents.',
+    'h-vendre': 'Vendre ma récolte : proposez votre produit aux acheteurs.',
+    'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
+    'h-aide': 'Une aide qui peut vous intéresser. Touchez pour en parler à un conseiller.',
+    'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit.',
+    'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
+    'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
+    'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
+    'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.'
   };
   function ficheText(g) {
     return g.title + '. ' + (g.sub || '') + ' Pourquoi c\'est utile : ' + (g.why || []).join('. ') + '. Ce qu\'il faut préparer : ' + (g.prepare || []).join('. ') + '.';
@@ -445,6 +460,7 @@
   function setAudioLang(l) {
     appState.audioLang = l; saveNow();
     if (appState.openDossier) renderDossier(); else if (appState.openGuide) renderGuide(appState.openGuide);
+    else if (appState.currentTab === 'accueil') return switchTab('accueil');
     afterRender();
   }
   function audioToggle(dark) {
@@ -1303,6 +1319,176 @@
   }
 
   /* ---------------------------------------------------------------
+   * Mode simple (version lite) : pour ceux qui lisent peu.
+   * Grandes images, un bouton Écouter partout, pas de listes à lire.
+   * --------------------------------------------------------------- */
+  function isSimple() { return appState.mode === 'SIMPLE' && appState.userRole === 'PRODUCTEUR'; }
+  function setMode(m) {
+    var first = !appState.mode;
+    stopAudio(); appState.mode = m; appState.simpleSell = null; saveNow();
+    updateModeLabel();
+    switchTab('accueil');
+    if (!first) showToast(m === 'SIMPLE' ? 'Version simple activée.' : 'Version complète activée.');
+  }
+  function toggleMode() { setMode(isSimple() ? 'COMPLET' : 'SIMPLE'); }
+  function updateModeLabel() {
+    var el = $('mode-toggle');
+    if (el) el.textContent = isSimple() ? 'Version complète' : 'Version simple';
+  }
+
+  function bigChoice(onclick, icon, color, label, audioId) {
+    return '<div class="relative"><button type="button" onclick="' + onclick + '" class="w-full flex items-center gap-4 p-4 pr-16 rounded-3xl bg-white border-2 border-slate-200 hover:border-xamle-green text-left transition">' +
+      '<span class="w-16 h-16 rounded-2xl ' + color + ' flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-9 h-9"></i></span>' +
+      '<span class="text-[17px] font-extrabold leading-tight">' + label + '</span></button>' +
+      '<span class="absolute right-3 top-1/2 -translate-y-1/2">' + sayBtn(audioId) + '</span></div>';
+  }
+
+  function renderModeChoice() {
+    $('main-content').innerHTML =
+      '<div class="space-y-4 pt-2">' +
+        '<div class="flex items-center gap-3"><h1 class="flex-1 text-[20px] font-extrabold leading-tight">Bienvenue, ' + esc(P.firstName) + '</h1>' + sayBtn('mode-choix') + '</div>' +
+        '<div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white border border-slate-200"><span class="flex items-center gap-2 text-[13px] font-bold"><i data-lucide="languages" class="w-5 h-5 text-xamle-green"></i>Langue de la voix</span>' + audioToggle() + '</div>' +
+        bigChoice("setMode('COMPLET')", 'book-open', 'bg-xamle-blueLight text-xamle-blue', 'Je lis bien', 'mode-lire') +
+        bigChoice("setMode('SIMPLE')", 'ear', 'bg-amber-100 text-amber-800', 'Je préfère écouter', 'mode-ecouter') +
+        '<p class="text-[12px] text-slate-500 text-center">Vous pourrez changer à tout moment.</p>' +
+      '</div>';
+  }
+
+  // Tuile photo de l'accueil simple
+  function simpleTile(onclick, img, icon, label, audioId, badge) {
+    return '<div class="relative rounded-3xl overflow-hidden bg-white border-2 border-slate-200 shadow-sm">' +
+      '<button type="button" onclick="' + onclick + '" class="block w-full text-left">' +
+        '<span class="block relative h-[104px]"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="w-full h-full object-cover">' +
+          '<span class="absolute left-3 bottom-[-22px] w-12 h-12 rounded-2xl bg-xamle-green text-white flex items-center justify-center ring-4 ring-white"><i data-lucide="' + icon + '" class="w-6 h-6"></i></span></span>' +
+        '<span class="block px-3 pt-7 pb-3"><span class="block text-[15.5px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
+      '</button><span class="absolute right-2 top-2">' + sayBtn(audioId) + '</span></div>';
+  }
+
+  function renderSimpleHome() {
+    if (appState.simpleSell) return renderSell();
+    var ds = dossierState(), d = appState.dossier;
+    var dossierBadge = ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
+      : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
+      : d.suivi >= SUIVI.length ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Documents prêts</span>'
+      : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">En cours</span>';
+    var mine = (appState.publishedProducts || []).length;
+    var aide = oppData.filter(function (o) { return o.status !== 'Clôturé' && matchesProfile(o); })[0] || oppData.filter(function (o) { return o.status !== 'Clôturé'; })[0];
+    $('main-content').innerHTML =
+      '<div class="space-y-3.5">' +
+        '<div class="flex items-center gap-2"><h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
+        '<div class="grid grid-cols-2 gap-3">' +
+          simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser') +
+          simpleTile('openDossier()', 'assistance', 'folder-open', 'Mon dossier', 'h-dossier', dossierBadge) +
+          simpleTile('startSell()', 'b2b', 'shopping-basket', 'Vendre ma récolte', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
+          simpleTile('callAdvisor()', 'opportunites', 'headset', 'Appeler un conseiller', 'h-conseiller') +
+        '</div>' +
+        (aide ? '<div class="p-3.5 rounded-3xl bg-amber-50 border-2 border-amber-200 space-y-2.5">' +
+          '<div class="flex items-center gap-3"><span class="w-12 h-12 rounded-2xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="hand-coins" class="w-6 h-6"></i></span>' +
+          '<span class="flex-1"><span class="block text-[11.5px] font-bold uppercase text-amber-900">Une aide pour vous</span><span class="block text-[14px] font-bold leading-snug">' + esc(aide.title) + '</span></span>' +
+          sayBtn('h-aide', 'Une aide pour vous : ' + aide.title + '. ' + (aide.amount ? 'Montant : ' + aide.amount + '. ' : '') + (aide.deadline ? 'Date limite : ' + aide.deadline + '. ' : '') + 'Touchez le bouton pour en parler à un conseiller.') + '</div>' +
+          '<button type="button" onclick="callAdvisor()" class="btn-outline w-full gap-2 !border-amber-400 !text-amber-900"><i data-lucide="phone" class="w-5 h-5"></i>En parler à un conseiller</button></div>' : '') +
+      '</div>';
+  }
+
+  // Appeler un conseiller : numéro géré par l'équipe dans assets/data.js (XAMLE_DATA.contact)
+  function callAdvisor() {
+    var c = (D.contact || {}), tel = (c.tel || '').replace(/\s/g, ''), wa = (c.whatsapp || '').replace(/\D/g, '');
+    var btn = function (href, icon, cls, label) {
+      return href ? '<a href="' + href + '" class="w-full flex items-center justify-center gap-3 min-h-[60px] rounded-2xl text-white text-[17px] font-extrabold ' + cls + '"><i data-lucide="' + icon + '" class="w-6 h-6"></i>' + label + '</a>'
+        : '<button type="button" onclick="showToast(\'Numéro du conseiller à définir par l\\\'équipe.\')" class="w-full flex items-center justify-center gap-3 min-h-[60px] rounded-2xl text-white text-[17px] font-extrabold opacity-80 ' + cls + '"><i data-lucide="' + icon + '" class="w-6 h-6"></i>' + label + '</button>';
+    };
+    openModal('<div class="space-y-3.5"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Appeler un conseiller</h2>' + closeBtn() + '</div>' +
+      '<p class="flex items-center gap-2 text-[13.5px] text-slate-600"><i data-lucide="clock" class="w-4 h-4"></i>' + esc(c.horaires || 'Du lundi au samedi, 8 h – 18 h') + '</p>' +
+      btn(tel ? 'tel:' + tel : '', 'phone', 'bg-xamle-green', 'Appeler') +
+      btn(wa ? 'https://wa.me/' + wa : '', 'message-circle', 'bg-[#25D366]', 'WhatsApp') +
+      (tel ? '<p class="text-center text-[15px] font-bold select-all">' + esc(c.tel) + '</p>' : '') + '</div>');
+    icons();
+  }
+
+  /* Vendre ma récolte : 4 étapes en images */
+  var SELL_STEPS = [['shopping-basket', 'Produit'], ['scale', 'Quantité'], ['coins', 'Prix'], ['send', 'Publier']];
+  function startSell() {
+    stopAudio();
+    var f = (P.filieres || [])[0];
+    appState.simpleSell = { step: 1, cat: ACTIVITES.some(function (a) { return a[0] === f; }) ? f : '', qty: 100, price: 300 };
+    renderSell(); afterRender();
+  }
+  function sellSet(k, v) {
+    var s2 = appState.simpleSell; if (!s2) return;
+    if (k === 'qty') s2.qty = Math.max(10, s2.qty + v);
+    else if (k === 'price') s2.price = Math.max(25, s2.price + v);
+    else s2[k] = v;
+    renderSell(); afterRender();
+  }
+  function sellMove(dir) {
+    var s2 = appState.simpleSell; if (!s2) return;
+    if (dir < 0 && s2.step === 1) { stopAudio(); appState.simpleSell = null; return switchTab('accueil'); }
+    if (dir > 0 && s2.step === 1 && !s2.cat) return showToast('Touchez l\'image de votre produit.');
+    stopAudio(); s2.step += dir; $('main-content').scrollTop = 0; renderSell(); afterRender();
+  }
+  function sellPublish() {
+    var s2 = appState.simpleSell; if (!s2) return;
+    var act = ACTIVITES.filter(function (a) { return a[0] === s2.cat; })[0];
+    var prod = {
+      id: 'mine-' + Date.now(), category: s2.cat, title: s2.cat, seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region,
+      stock: s2.qty, unit: 'Kg', price: s2.price, formalized: dossierState() === 'SENT' && appState.dossier.suivi >= SUIVI.length,
+      availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green'
+    };
+    appState.publishedProducts = [prod].concat(appState.publishedProducts || []);
+    productsData.unshift(prod);
+    s2.step = 5; saveNow(); stopAudio(); renderSell(); afterRender();
+    speak('v-publie');
+  }
+  function bigStepper(k, value, unit, step) {
+    var b = function (sign, icon) {
+      return '<button type="button" onclick="sellSet(\'' + k + '\',' + (sign * step) + ')" aria-label="' + (sign > 0 ? 'Plus' : 'Moins') + '" class="w-16 h-16 rounded-2xl bg-xamle-green text-white flex items-center justify-center shrink-0 active:scale-95"><i data-lucide="' + icon + '" class="w-8 h-8"></i></button>';
+    };
+    return '<div class="flex items-center gap-3">' + b(-1, 'minus') +
+      '<div class="flex-1 text-center"><span class="block text-[34px] font-extrabold leading-none tabular-nums">' + Number(value).toLocaleString('fr-FR') + '</span><span class="block text-[13px] font-bold text-slate-600 mt-1">' + unit + '</span></div>' + b(1, 'plus') + '</div>';
+  }
+  function renderSell() {
+    var s2 = appState.simpleSell, act = ACTIVITES.filter(function (a) { return a[0] === s2.cat; })[0];
+    var head = '<div class="flex items-center gap-2"><button type="button" onclick="sellMove(-1)" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Vendre ma récolte</h1>' + audioToggle() + '</div>';
+    if (s2.step === 5) {
+      $('main-content').innerHTML = '<div class="space-y-4">' + head +
+        '<div class="p-5 rounded-3xl bg-xamle-green text-white text-center space-y-2"><span class="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center"><i data-lucide="party-popper" class="w-8 h-8"></i></span>' +
+        '<p class="text-[19px] font-extrabold">Offre publiée !</p><p class="text-[13.5px] opacity-90">Les acheteurs peuvent la voir.</p>' +
+        '<div class="flex justify-center">' + sayBtn('v-publie') + '</div></div>' +
+        '<button type="button" onclick="sellDone()" class="btn-primary w-full gap-2"><i data-lucide="house" class="w-5 h-5"></i>Retour à l\'accueil</button></div>';
+      return;
+    }
+    var body = '';
+    if (s2.step === 1) body = '<div class="card space-y-3">' + qTitle('shopping-basket', 'Que voulez-vous vendre ?', 'v-produit') +
+      '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
+        var on = a[0] === s2.cat;
+        return '<button type="button" aria-pressed="' + on + '" onclick="sellSet(\'cat\',\'' + a[0].replace(/'/g, "\\'") + '\')" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+          '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
+          '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
+      }).join('') + '</div></div>';
+    else if (s2.step === 2) body = '<div class="card space-y-4">' + qTitle('scale', 'Quelle quantité ?', 'v-quantite') + bigStepper('qty', s2.qty, 'kilos', 10) +
+      '<div class="grid grid-cols-3 gap-2">' + [50, 100, 500].map(function (n) {
+        return '<button type="button" onclick="sellSet(\'qty\',' + n + ')" class="min-h-[44px] rounded-xl bg-xamle-bg border border-slate-200 font-bold">+' + n + '</button>';
+      }).join('') + '</div></div>';
+    else if (s2.step === 3) body = '<div class="card space-y-4">' + qTitle('coins', 'Votre prix pour 1 kilo', 'v-prix') + bigStepper('price', s2.price, 'FCFA le kilo', 25) +
+      '<div class="p-3 rounded-xl bg-xamle-bg text-center"><span class="block text-[12px] text-slate-600">Total pour ' + Number(s2.qty).toLocaleString('fr-FR') + ' kilos</span><span class="block text-[20px] font-extrabold tabular-nums">' + Number(s2.qty * s2.price).toLocaleString('fr-FR') + ' FCFA</span></div></div>';
+    else if (s2.step === 4) body = '<div class="card space-y-3">' + qTitle('clipboard-check', 'Votre offre', 'v-publier') +
+      '<div class="grid grid-cols-2 gap-2">' + recapTile(act ? act[1] : 'sprout', 'Produit', s2.cat) + recapTile('map-pin', 'Lieu', P.region) +
+        recapTile('scale', 'Quantité', Number(s2.qty).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(s2.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div></div>';
+    var nav = '<div class="grid grid-cols-2 gap-2.5">' +
+      '<button type="button" onclick="sellMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' +
+      (s2.step < 4 ? '<button type="button" onclick="sellMove(1)" class="btn-primary !min-h-[48px] gap-1.5">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
+                   : '<button type="button" onclick="sellPublish()" class="btn-primary !min-h-[48px] gap-1.5"><i data-lucide="send" class="w-5 h-5"></i>Publier</button>') + '</div>';
+    var steps = '<div class="flex items-start justify-between px-1">' + SELL_STEPS.map(function (st, i) {
+      var n = i + 1, done = n < s2.step, cur = n === s2.step;
+      return (i ? '<span class="flex-1 h-1 mt-[22px] mx-1 rounded-full ' + (done || cur ? 'bg-xamle-green' : 'bg-slate-200') + '"></span>' : '') +
+        '<span class="flex flex-col items-center gap-1 w-14"><span class="w-11 h-11 rounded-full flex items-center justify-center ' + (done || cur ? 'bg-xamle-green text-white' : 'bg-slate-100 text-slate-400') + (cur ? ' ring-4 ring-xamle-greenPale' : '') + '"><i data-lucide="' + (done ? 'check' : st[0]) + '" class="w-5 h-5"></i></span>' +
+        '<span class="text-[10.5px] text-center leading-tight ' + (cur ? 'font-bold text-xamle-green' : 'text-slate-500') + '">' + st[1] + '</span></span>';
+    }).join('') + '</div>';
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + head + steps + body + nav + '</div>';
+  }
+  function sellDone() { stopAudio(); appState.simpleSell = null; switchTab('accueil'); }
+
+  /* ---------------------------------------------------------------
    * Réinitialisation de la démo
    * --------------------------------------------------------------- */
   function resetDemo() {
@@ -1323,7 +1509,8 @@
     setB2BSubTab: setB2BSubTab, setB2BCat: setB2BCat, openPublishStockModal: openPublishStockModal, publishNewProduct: publishNewProduct,
     openContractModal: openContractModal, updateContractTotal: updateContractTotal, confirmB2BContract: confirmB2BContract,
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
-    openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout
+    openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
+    setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
@@ -1348,6 +1535,7 @@
   }
 
   renderHeader();
+  updateModeLabel();
   switchTab('accueil');
 
   if (window.XamleRemote) {
