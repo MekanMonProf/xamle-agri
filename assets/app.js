@@ -182,6 +182,14 @@
   /* ---------------------------------------------------------------
    * Onglet 1 : Accueil
    * --------------------------------------------------------------- */
+  // Encart « Appeler un conseiller » de la version complète
+  function advisorCard() {
+    return '<section class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-slate-200">' +
+      '<span class="w-11 h-11 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="headset" class="w-6 h-6"></i></span>' +
+      '<span class="flex-1 min-w-0"><span class="block text-[14px] font-bold leading-tight">Besoin d\'aide ?</span><span class="block text-[12px] text-slate-600">Un conseiller XAMLE AGRI vous répond.</span></span>' +
+      '<button type="button" onclick="callAdvisor()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-xamle-green text-white text-[13px] font-bold shrink-0"><i data-lucide="phone" class="w-4 h-4"></i>Appeler</button></section>';
+  }
+
   function renderAccueil() {
     var isProducer = appState.userRole === 'PRODUCTEUR';
     var forYou = oppData.filter(matchesProfile).sort(byStatus).slice(0, 2);
@@ -198,6 +206,8 @@
       '</section>' +
 
       (isProducer ? myFile() : '') +
+
+      advisorCard() +
 
       '<section class="space-y-2.5">' +
         '<div class="flex items-baseline justify-between"><h2 class="section-title">Pour vous</h2><button type="button" onclick="switchTab(\'opportunites\')" class="text-[13px] font-semibold text-xamle-green">Tout voir</button></div>' +
@@ -397,7 +407,8 @@
     return '<section class="rounded-2xl p-4 bg-xamle-green text-white space-y-3">' +
       '<div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><i data-lucide="smartphone" class="w-6 h-6"></i></span>' +
       '<div><h2 class="text-[17px] font-extrabold leading-tight">Me formaliser</h2><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + esc(sub) + '</p></div></div>' +
-      '<button type="button" onclick="openDossier()" class="w-full min-h-[48px] rounded-xl bg-white text-xamle-green font-extrabold text-[15px]">' + label + '</button></section>';
+      '<button type="button" onclick="openDossier()" class="w-full min-h-[48px] rounded-xl bg-white text-xamle-green font-extrabold text-[15px]">' + label + '</button>' +
+      '<button type="button" onclick="callAdvisor()" class="w-full inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-white/95 underline underline-offset-2"><i data-lucide="phone" class="w-4 h-4"></i>Une question ? Appeler un conseiller</button></section>';
   }
 
   // Chaque étape et chaque choix a son image, pour ceux qui lisent peu
@@ -717,6 +728,7 @@
             }).join('')
           : '<p class="text-[13px] text-slate-600">Vos documents officiels (NINEA, RCCM, statuts) apparaîtront ici dès qu\'ils seront prêts.</p>') +
       '</div>' +
+      '<button type="button" onclick="callAdvisor()" class="btn-outline w-full gap-2"><i data-lucide="headset" class="w-5 h-5"></i>Contacter mon conseiller</button>' +
       '<div class="rounded-xl border border-dashed border-slate-300 p-3 space-y-2">' +
         '<p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
         (finished
@@ -1021,6 +1033,7 @@
       '<div class="space-y-3.5">' +
         banner('assistance', 'Orientations', 'Annuaire des ' + saeData.length + ' structures d\'appui et conseil.') +
         '<div class="flex items-center justify-end gap-2">' +
+          '<button type="button" onclick="callAdvisor()" class="bg-xamle-green text-white text-[12.5px] font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shrink-0"><i data-lucide="phone" class="w-3.5 h-3.5"></i> Conseiller XAMLE</button>' +
           '<button type="button" onclick="openVoiceModal()" class="bg-xamle-blue text-white text-[12.5px] font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shrink-0"><i data-lucide="mic" class="w-3.5 h-3.5"></i> Assistant vocal</button></div>' +
         '<div class="relative"><i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-3"></i>' +
           '<label for="sae-search" class="sr-only">Rechercher une structure</label>' +
