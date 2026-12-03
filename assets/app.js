@@ -53,7 +53,7 @@
     clearTimeout(saveTimer); saveTimer = null;
     var copy = {};
     Object.keys(appState).forEach(function (k) {
-      if (k !== 'currentTab' && k !== 'openGuide' && k !== 'openDossier') copy[k] = appState[k];
+      if (['currentTab', 'openGuide', 'openDossier', 'simpleView', 'confirmRemove'].indexOf(k) === -1) copy[k] = appState[k];
     });
     Store.set({ state: copy });
   }
@@ -445,7 +445,7 @@
     'h-vendre': 'Marché : vendez votre récolte aux acheteurs et voyez vos offres.',
     'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
     'h-aide': 'Une aide qui peut vous intéresser. Touchez pour en parler à un conseiller.',
-    'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit.',
+    'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
     'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
@@ -1156,7 +1156,9 @@
   }
 
   function productCard(p) {
-    return '<div class="card space-y-2.5"><div class="flex items-start gap-2.5"><span class="w-10 h-10 rounded-xl ' + p.badgeBg + ' flex items-center justify-center shrink-0"><i data-lucide="' + p.icon + '" class="w-5 h-5"></i></span>' +
+    return '<div class="card space-y-2.5">' + (p.photo ? '<div class="relative"><img src="' + p.photo + '" alt="Photo du produit" class="w-full h-36 object-cover rounded-xl">' +
+        (p.hasVideo && String(p.id).indexOf('mine-') === 0 ? '<button type="button" onclick="playOfferVideo(\'' + p.id + '\')" class="absolute right-2 bottom-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/95 text-[12px] font-bold shadow"><i data-lucide="play" class="w-3.5 h-3.5"></i>Vidéo</button>' : '') + '</div>' : '') +
+      '<div class="flex items-start gap-2.5"><span class="w-10 h-10 rounded-xl ' + p.badgeBg + ' flex items-center justify-center shrink-0"><i data-lucide="' + p.icon + '" class="w-5 h-5"></i></span>' +
       '<div class="flex-1"><div class="flex items-center gap-1.5 flex-wrap"><h2 class="text-[13px] font-extrabold">' + esc(p.title) + '</h2>' + (p.demo ? '<span class="pill bg-slate-200 text-slate-700">Exemple</span>' : '') + (p.formalized ? '<span class="pill bg-xamle-greenPale text-xamle-green">Formalisé ✓</span>' : '') + '</div>' +
       '<p class="text-[12.5px] font-medium text-slate-600">' + esc(p.seller) + '</p><p class="text-[11.5px] text-slate-500 mt-0.5">' + esc(p.region) + '</p></div></div>' +
       '<div class="flex items-center justify-between bg-xamle-bg px-3 py-2 rounded-xl text-[13px]"><div><span class="text-[11px] text-slate-500 block">Stock</span><span class="font-bold">' + esc(p.stock) + ' ' + esc(p.unit) + '</span></div>' +
@@ -1411,7 +1413,8 @@
   function startSell() {
     stopAudio();
     var f = (P.filieres || [])[0];
-    appState.simpleSell = { step: 1, cat: ACTIVITES.some(function (a) { return a[0] === f; }) ? f : '', qty: 100, price: 300 };
+    if (sellVideo) { URL.revokeObjectURL(sellVideo.url); sellVideo = null; }
+    appState.simpleSell = { step: 1, cat: ACTIVITES.some(function (a) { return a[0] === f; }) ? f : '', qty: 100, price: 300, photo: null };
     renderSell(); afterRender();
   }
   function sellSet(k, v) {
@@ -1420,6 +1423,97 @@
     else if (k === 'price') s2.price = Math.max(25, s2.price + v);
     else s2[k] = v;
     renderSell(); afterRender();
+    // Choisir le produit ouvre l'appareil photo (pour rassurer l'acheteur)
+    if (k === 'cat' && s2.step === 1) { var cam = $('sell-photo'); if (cam) cam.click(); }
+  }
+
+  /* Photo et vidéo du produit
+   * La photo est réduite et gardée avec l'offre. La vidéo (30 s au plus) est trop
+   * lourde pour la mémoire simple du téléphone : elle va dans IndexedDB. */
+  var sellVideo = null; // { blob, url } pendant la saisie
+  function sellPhoto(input) {
+    var file = input.files && input.files[0], s2 = appState.simpleSell;
+    if (!file || !s2) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 900 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        s2.photo = c.toDataURL('image/jpeg', 0.7);
+        renderSell(); afterRender(); showToast('Photo ajoutée.');
+      };
+      img.onerror = function () { showToast('Cette image ne peut pas être lue. Réessayez.'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+  function sellVideoPick(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 40 * 1024 * 1024) return showToast('Vidéo trop lourde : filmez 30 secondes au plus.');
+    var url = URL.createObjectURL(file), v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = function () {
+      if (v.duration && isFinite(v.duration) && v.duration > 35) { URL.revokeObjectURL(url); return showToast('Vidéo trop longue : 30 secondes au plus.'); }
+      if (sellVideo) URL.revokeObjectURL(sellVideo.url);
+      sellVideo = { blob: file, url: url };
+      renderSell(); afterRender(); showToast('Vidéo ajoutée.');
+    };
+    v.onerror = function () { sellVideo = { blob: file, url: url }; renderSell(); afterRender(); };
+    v.src = url;
+  }
+  function sellClearVideo() { if (sellVideo) URL.revokeObjectURL(sellVideo.url); sellVideo = null; renderSell(); afterRender(); }
+
+  function mediaDb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error('indisponible'));
+      var r = indexedDB.open('xamle_media', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('videos'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function mediaPut(id, blob) {
+    return mediaDb().then(function (db) { return new Promise(function (res, rej) {
+      var t = db.transaction('videos', 'readwrite'); t.objectStore('videos').put(blob, id);
+      t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); };
+    }); });
+  }
+  function mediaGet(id) {
+    return mediaDb().then(function (db) { return new Promise(function (res, rej) {
+      var q = db.transaction('videos').objectStore('videos').get(id);
+      q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
+    }); });
+  }
+  function mediaDel(id) {
+    return mediaDb().then(function (db) { db.transaction('videos', 'readwrite').objectStore('videos').delete(id); }).catch(function () {});
+  }
+  function playOfferVideo(id) {
+    mediaGet(id).then(function (blob) {
+      if (!blob) return showToast('Vidéo introuvable sur ce téléphone.');
+      var url = URL.createObjectURL(blob);
+      openModal('<div class="space-y-3"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Vidéo du produit</h2>' + closeBtn() + '</div>' +
+        '<video src="' + url + '" controls playsinline autoplay class="w-full max-h-[60vh] rounded-2xl bg-black"></video></div>');
+      icons();
+    }).catch(function () { showToast('Vidéo introuvable sur ce téléphone.'); });
+  }
+
+  function mediaBlock(s2) {
+    var photo = s2.photo
+      ? '<div class="relative rounded-2xl overflow-hidden border border-slate-200"><img src="' + s2.photo + '" alt="Photo du produit" class="w-full h-44 object-cover">' +
+          '<label for="sell-photo" class="absolute right-2 bottom-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 text-[13px] font-bold cursor-pointer shadow"><i data-lucide="camera" class="w-4 h-4"></i>Reprendre</label></div>'
+      : '<label for="sell-photo" class="flex items-center gap-3 p-3 rounded-2xl border-2 border-dashed border-xamle-green/50 bg-xamle-greenPale/40 cursor-pointer"><span class="w-12 h-12 rounded-xl bg-xamle-green text-white flex items-center justify-center shrink-0"><i data-lucide="camera" class="w-6 h-6"></i></span><span class="text-[14.5px] font-bold">Prendre une photo</span></label>';
+    var video = sellVideo
+      ? '<div class="space-y-1.5"><video src="' + sellVideo.url + '" controls playsinline class="w-full max-h-52 rounded-2xl bg-black"></video>' +
+          '<div class="flex gap-2"><label for="sell-video" class="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl bg-white border border-slate-300 text-[13px] font-bold cursor-pointer"><i data-lucide="video" class="w-4 h-4"></i>Refilmer</label>' +
+          '<button type="button" onclick="sellClearVideo()" class="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl bg-white border border-slate-300 text-[13px] font-bold"><i data-lucide="trash-2" class="w-4 h-4"></i>Enlever</button></div></div>'
+      : '<label for="sell-video" class="flex items-center gap-3 p-3 rounded-2xl border-2 border-dashed border-slate-300 bg-white cursor-pointer"><span class="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="video" class="w-6 h-6"></i></span><span><span class="block text-[14.5px] font-bold">Filmer une vidéo</span><span class="block text-[12px] text-slate-500">Facultatif · 30 secondes au plus</span></span></label>';
+    return '<div class="card space-y-2.5">' + photo + video + '</div>';
   }
   function sellMove(dir) {
     var s2 = appState.simpleSell; if (!s2) return;
@@ -1433,8 +1527,14 @@
     var prod = {
       id: 'mine-' + Date.now(), category: s2.cat, title: s2.cat, seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region,
       stock: s2.qty, unit: 'Kg', price: s2.price, formalized: dossierState() === 'SENT' && appState.dossier.suivi >= SUIVI.length,
-      availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green'
+      availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green',
+      photo: s2.photo || null, hasVideo: !!sellVideo
     };
+    if (sellVideo) {
+      var vid = sellVideo; sellVideo = null;
+      mediaPut(prod.id, vid.blob).catch(function () { prod.hasVideo = false; saveNow(); showToast('La vidéo n\'a pas pu être gardée sur ce téléphone.'); })
+        .then(function () { URL.revokeObjectURL(vid.url); });
+    }
     appState.publishedProducts = [prod].concat(appState.publishedProducts || []);
     productsData.unshift(prod);
     s2.step = 5; saveNow(); stopAudio(); renderSell(); afterRender();
@@ -1466,7 +1566,10 @@
         return '<button type="button" aria-pressed="' + on + '" onclick="sellSet(\'cat\',\'' + a[0].replace(/'/g, "\\'") + '\')" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
           '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
           '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div></div>' +
+      '<input type="file" id="sell-photo" accept="image/*" capture="environment" class="hidden" onchange="sellPhoto(this)">' +
+      '<input type="file" id="sell-video" accept="video/*" capture="environment" class="hidden" onchange="sellVideoPick(this)">' +
+      (s2.cat ? mediaBlock(s2) : '');
     else if (s2.step === 2) body = '<div class="card space-y-4">' + qTitle('scale', 'Quelle quantité ?', 'v-quantite') + bigStepper('qty', s2.qty, 'kilos', 10) +
       '<div class="grid grid-cols-3 gap-2">' + [50, 100, 500].map(function (n) {
         return '<button type="button" onclick="sellSet(\'qty\',' + n + ')" class="min-h-[44px] rounded-xl bg-xamle-bg border border-slate-200 font-bold">+' + n + '</button>';
@@ -1474,6 +1577,8 @@
     else if (s2.step === 3) body = '<div class="card space-y-4">' + qTitle('coins', 'Votre prix pour 1 kilo', 'v-prix') + bigStepper('price', s2.price, 'FCFA le kilo', 25) +
       '<div class="p-3 rounded-xl bg-xamle-bg text-center"><span class="block text-[12px] text-slate-600">Total pour ' + Number(s2.qty).toLocaleString('fr-FR') + ' kilos</span><span class="block text-[20px] font-extrabold tabular-nums">' + Number(s2.qty * s2.price).toLocaleString('fr-FR') + ' FCFA</span></div></div>';
     else if (s2.step === 4) body = '<div class="card space-y-3">' + qTitle('clipboard-check', 'Votre offre', 'v-publier') +
+      (s2.photo ? '<img src="' + s2.photo + '" alt="Photo du produit" class="w-full h-40 object-cover rounded-2xl">' : '') +
+      (sellVideo ? '<p class="flex items-center gap-1.5 text-[13px] font-bold text-xamle-green"><i data-lucide="video" class="w-4 h-4"></i>Vidéo jointe</p>' : '') +
       '<div class="grid grid-cols-2 gap-2">' + recapTile(act ? act[1] : 'sprout', 'Produit', s2.cat) + recapTile('map-pin', 'Lieu', P.region) +
         recapTile('scale', 'Quantité', Number(s2.qty).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(s2.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div></div>';
     var nav = '<div class="grid grid-cols-2 gap-2.5">' +
@@ -1503,6 +1608,7 @@
   function removeOffer(id) {
     appState.publishedProducts = (appState.publishedProducts || []).filter(function (x) { return x.id !== id; });
     productsData = productsData.filter(function (x) { return x.id !== id; });
+    mediaDel(id);
     appState.confirmRemove = null; saveNow(); stopAudio();
     if (!appState.publishedProducts.length) { appState.simpleView = null; switchTab('accueil'); }
     else { renderMyOffers(); afterRender(); }
@@ -1517,10 +1623,12 @@
         var asking = appState.confirmRemove === o.id;
         var say = o.title + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' kilos, à ' + Number(o.price).toLocaleString('fr-FR') + ' francs le kilo.';
         return '<div class="card space-y-3">' +
+          (o.photo ? '<img src="' + o.photo + '" alt="Photo du produit" class="w-full h-40 object-cover rounded-2xl">' : '') +
           '<div class="flex items-center gap-3"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-7 h-7"></i></span>' +
             '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
             '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
           '<div class="grid grid-cols-2 gap-2">' + recapTile('scale', 'Quantité', Number(o.stock).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>' +
+          (o.hasVideo ? '<button type="button" onclick="playOfferVideo(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl bg-amber-100 text-amber-900 font-bold text-[14px]"><i data-lucide="play" class="w-5 h-5"></i>Voir la vidéo</button>' : '') +
           (asking
             ? '<div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-[13.5px] font-bold text-red-800">Retirer cette offre ?</p><div class="grid grid-cols-2 gap-2">' +
                 '<button type="button" onclick="askRemoveOffer(null)" class="btn-outline !min-h-[44px]">Non</button>' +
@@ -1555,7 +1663,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
