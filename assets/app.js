@@ -1502,10 +1502,57 @@
     }).catch(function () { showToast('Vidéo introuvable sur ce téléphone.'); });
   }
 
+  /* Photo en plein écran : pincer pour zoomer, double-toucher pour agrandir, glisser pour se déplacer */
+  function zoomPhoto(src) {
+    var old = $('photo-zoom'); if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'photo-zoom';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Photo du produit');
+    box.className = 'fixed inset-0 z-[80] bg-black/95 flex items-center justify-center overflow-hidden touch-none select-none';
+    box.innerHTML = '<img src="' + src + '" alt="Photo du produit" draggable="false" class="max-w-full max-h-full object-contain will-change-transform">' +
+      '<button type="button" aria-label="Fermer" class="absolute right-3 top-3 w-11 h-11 rounded-full bg-white/90 text-xamle-text flex items-center justify-center" style="margin-top:env(safe-area-inset-top,0px)"><i data-lucide="x" class="w-6 h-6"></i></button>' +
+      '<a href="' + src + '" download="xamle-agri-produit.jpg" aria-label="Télécharger la photo" class="absolute right-3 bottom-3 w-11 h-11 rounded-full bg-white/90 text-xamle-text flex items-center justify-center" style="margin-bottom:env(safe-area-inset-bottom,0px)"><i data-lucide="download" class="w-5 h-5"></i></a>' +
+      '<div class="absolute left-0 right-0 bottom-4 text-center text-white/70 text-[12px] pointer-events-none" style="margin-bottom:env(safe-area-inset-bottom,0px)">Pincez ou touchez deux fois pour zoomer</div>';
+    document.body.appendChild(box); icons();
+    var img = box.querySelector('img'), scale = 1, x = 0, y = 0, pts = {}, start = null, lastTap = 0;
+    function apply(anim) { img.style.transition = anim ? 'transform .2s' : 'none'; img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')'; }
+    function clamp() {
+      if (scale <= 1) { scale = 1; x = 0; y = 0; return; }
+      var mx = img.clientWidth * (scale - 1) / 2, my = img.clientHeight * (scale - 1) / 2;
+      x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+    }
+    function close() { box.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    box.querySelector('button').onclick = close;
+    box.addEventListener('click', function (e) { if (e.target === box && scale === 1) close(); });
+    function dist() { var k = Object.keys(pts); if (k.length < 2) return 0; var a = pts[k[0]], b = pts[k[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
+    img.addEventListener('pointerdown', function (e) {
+      img.setPointerCapture(e.pointerId);
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      start = { scale: scale, x: x, y: y, d: dist(), px: e.clientX, py: e.clientY };
+      if (Object.keys(pts).length === 1) {
+        var now = Date.now();
+        if (now - lastTap < 300) { if (scale > 1) { scale = 1; x = 0; y = 0; } else { scale = 2.5; } clamp(); apply(true); lastTap = 0; }
+        else lastTap = now;
+      }
+    });
+    img.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId] || !start) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pts).length >= 2 && start.d) { scale = Math.max(1, Math.min(5, start.scale * dist() / start.d)); }
+      else if (scale > 1) { x = start.x + (e.clientX - start.px); y = start.y + (e.clientY - start.py); }
+      clamp(); apply(false);
+    });
+    function up(e) { delete pts[e.pointerId]; start = { scale: scale, x: x, y: y, d: dist(), px: e.clientX, py: e.clientY }; }
+    img.addEventListener('pointerup', up); img.addEventListener('pointercancel', up);
+    box.addEventListener('wheel', function (e) { e.preventDefault(); scale = Math.max(1, Math.min(5, scale * (e.deltaY < 0 ? 1.15 : 0.87))); clamp(); apply(false); }, { passive: false });
+  }
+
   /* Photo et vidéo ensemble : un cadre qu'on fait glisser (photo, puis vidéo) */
   function mediaCarousel(photo, video, h) {
     var slides = [];
-    if (photo) slides.push('<div class="relative"><img src="' + photo + '" alt="Photo du produit" class="w-full ' + h + ' object-cover">' +
+    if (photo) slides.push('<div class="relative"><img src="' + photo + '" alt="Photo du produit" onclick="zoomPhoto(this.src)" class="w-full ' + h + ' object-cover cursor-zoom-in">' +
       '<a href="' + photo + '" download="xamle-agri-produit.jpg" aria-label="Télécharger la photo" class="absolute right-2 bottom-2 w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/95 text-xamle-text shadow"><i data-lucide="download" class="w-5 h-5"></i></a></div>');
     if (video) slides.push('<video ' + (video.url ? 'src="' + video.url + '"' : 'data-video-id="' + video.id + '"') + ' controls playsinline preload="metadata" class="w-full ' + h + ' object-cover bg-black"></video>');
     if (!slides.length) return '';
@@ -1536,7 +1583,7 @@
 
   function mediaBlock(s2) {
     var photo = s2.photo
-      ? '<div class="relative rounded-2xl overflow-hidden border border-slate-200"><img src="' + s2.photo + '" alt="Photo du produit" class="w-full h-44 object-cover">' +
+      ? '<div class="relative rounded-2xl overflow-hidden border border-slate-200"><img src="' + s2.photo + '" alt="Photo du produit" onclick="zoomPhoto(this.src)" class="w-full h-44 object-cover cursor-zoom-in">' +
           '<label for="sell-photo" class="absolute right-2 bottom-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 text-[13px] font-bold cursor-pointer shadow"><i data-lucide="camera" class="w-4 h-4"></i>Reprendre</label></div>'
       : '<label for="sell-photo" class="flex items-center gap-3 p-3 rounded-2xl border-2 border-dashed border-xamle-green/50 bg-xamle-greenPale/40 cursor-pointer"><span class="w-12 h-12 rounded-xl bg-xamle-green text-white flex items-center justify-center shrink-0"><i data-lucide="camera" class="w-6 h-6"></i></span><span class="text-[14.5px] font-bold">Prendre une photo</span></label>';
     var video = sellVideo
@@ -1692,7 +1739,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
