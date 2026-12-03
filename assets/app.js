@@ -438,7 +438,7 @@
     'q-activite-infos': 'Donnez le nom de votre activité, la commune, et votre quartier ou village.',
     'q-membres': 'Écrivez le nom et le numéro de téléphone de chaque membre. Il faut au moins deux membres.',
     'q-vous': 'Écrivez votre nom et votre numéro de téléphone.',
-    'q-cni': 'Prenez en photo la carte d\'identité de chaque membre. Posez la carte à plat, en pleine lumière.',
+    'q-cni': 'Prenez en photo la carte d\'identité de chaque membre, des deux côtés : le recto, puis le verso. Posez la carte à plat, en pleine lumière.',
     'q-autre': 'Si vous l\'avez, prenez en photo un certificat de résidence. Ce n\'est pas obligatoire.',
     'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
     'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
@@ -664,26 +664,44 @@
         '<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="dossierPhoto(this, \'' + key + '\')"></label></div>';
   }
 
+  // CNI : recto et verso pour chaque membre (« cni-0 » des anciens dossiers compte comme recto)
+  function cniPhoto(d, i, side) { return d.pieces['cni-' + i + '-' + side] || (side === 'recto' ? d.pieces['cni-' + i] : null); }
+  function cniDone(d, i) { return !!(cniPhoto(d, i, 'recto') && cniPhoto(d, i, 'verso')); }
+  function cniSide(d, i, side) {
+    var img = cniPhoto(d, i, side), key = 'cni-' + i + '-' + side, recto = side === 'recto';
+    return '<label class="relative block rounded-xl border-2 overflow-hidden cursor-pointer ' + (img ? 'border-xamle-green' : 'border-dashed border-slate-300 bg-xamle-bg') + '">' +
+      (img ? '<img src="' + img + '" alt="CNI ' + side + '" class="w-full h-24 object-cover">'
+           : '<span class="h-24 flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="' + (recto ? 'id-card' : 'credit-card') + '" class="w-8 h-8"></i><span class="inline-flex items-center gap-1 text-[11.5px] font-bold"><i data-lucide="camera" class="w-3.5 h-3.5"></i>Photo</span></span>') +
+      '<span class="absolute left-1.5 top-1.5 px-2 py-0.5 rounded-md text-[11px] font-extrabold ' + (img ? 'bg-xamle-green text-white' : 'bg-white text-slate-700 border border-slate-200') + '">' + (img ? '✓ ' : '') + (recto ? 'Recto' : 'Verso') + '</span>' +
+      '<input type="file" accept="image/*" capture="environment" class="sr-only" data-cni="' + key + '" onchange="dossierPhoto(this, \'' + key + '\')"></label>';
+  }
+  function cniBlock(d, m, i) {
+    return '<div class="p-2.5 rounded-xl ' + (cniDone(d, i) ? 'bg-xamle-greenPale' : 'bg-white border border-slate-200') + ' space-y-2">' +
+      '<p class="flex items-center gap-1.5 text-[13px] font-bold"><i data-lucide="user-round" class="w-4 h-4 text-xamle-green"></i>' + esc(m.nom || ('Membre ' + (i + 1))) +
+        (cniDone(d, i) ? '<span class="ml-auto text-[11.5px] text-xamle-green">2 sur 2 ✓</span>' : '') + '</p>' +
+      '<div class="grid grid-cols-2 gap-2">' + cniSide(d, i, 'recto') + cniSide(d, i, 'verso') + '</div></div>';
+  }
+
   function dossierStep3(d) {
     return '<div class="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-slate-600">' +
         [['layout-panel-top', 'À plat'], ['sun', 'En pleine lumière'], ['scan-eye', 'Bien lisible']].map(function (t) {
           return '<span class="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-slate-200"><i data-lucide="' + t[0] + '" class="w-6 h-6 text-amber-600"></i>' + t[1] + '</span>';
         }).join('') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'q-cni') +
-        d.membres.map(function (m, i) { return photoSlot('cni-' + i, 'CNI — ' + (m.nom || ('Membre ' + (i + 1))), d); }).join('') + '</div>' +
+        d.membres.map(function (m, i) { return cniBlock(d, m, i); }).join('') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('house', 'Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span>', 'q-autre') +
         photoSlot('autre', 'Certificat de résidence ou autre', d) + '</div>';
   }
 
   function dossierStep4(d) {
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
-    var nbPhotos = d.membres.filter(function (_, i) { return d.pieces['cni-' + i]; }).length;
+    var nbPhotos = d.membres.filter(function (_, i) { return cniDone(d, i); }).length;
     var act = ACTIVITES.filter(function (a) { return a[0] === d.activite; })[0];
     return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'q-recap') +
         '<div class="grid grid-cols-2 gap-2">' +
           recapTile(d.membresCat === 'SEUL' ? 'user-round' : 'users', 'Statut', st.nom.split(' (')[0]) + recapTile('tag', 'Nom', d.nom || '—') +
           recapTile(act ? act[1] : 'sprout', 'Activité', d.activite) + recapTile('map-pin', 'Lieu', d.commune) +
-          recapTile('users', 'Membres', String(d.membres.length)) + recapTile('id-card', 'CNI en photo', nbPhotos + ' sur ' + d.membres.length, nbPhotos < d.membres.length) +
+          recapTile('users', 'Membres', String(d.membres.length)) + recapTile('id-card', 'CNI recto/verso', nbPhotos + ' sur ' + d.membres.length, nbPhotos < d.membres.length) +
         '</div></div>' +
       '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'q-paiement') +
         '<p class="text-[12.5px] text-slate-600">Rien à payer maintenant : après vérification de votre dossier, le conseiller vous envoie la demande de paiement.</p>' +
@@ -822,10 +840,10 @@
     // décale les photos de CNI des membres suivants
     var pieces = {};
     Object.keys(d.pieces).forEach(function (k) {
-      var m = /^cni-(\d+)$/.exec(k);
+      var m = /^cni-(\d+)(-recto|-verso)?$/.exec(k);
       if (!m) { pieces[k] = d.pieces[k]; return; }
       var n = +m[1];
-      if (n < i) pieces[k] = d.pieces[k]; else if (n > i) pieces['cni-' + (n - 1)] = d.pieces[k];
+      if (n < i) pieces[k] = d.pieces[k]; else if (n > i) pieces['cni-' + (n - 1) + (m[2] || '')] = d.pieces[k];
     });
     d.pieces = pieces;
     renderDossier(); afterRender();
@@ -865,8 +883,9 @@
         if (d.membres.length < st.min) return showToast('Il faut au moins ' + st.min + ' membres.');
       }
       if (d.step === 3) {
-        var missing = d.membres.filter(function (_, i) { return !d.pieces['cni-' + i]; }).length;
-        if (missing) return showToast('Il manque ' + missing + ' photo(s) de CNI.');
+        var missing = 0;
+        d.membres.forEach(function (_, i) { if (!cniPhoto(d, i, 'recto')) missing++; if (!cniPhoto(d, i, 'verso')) missing++; });
+        if (missing) return showToast('Il manque ' + missing + ' photo(s) de CNI (recto et verso).');
       }
     }
     d.step = Math.max(1, Math.min(4, d.step + delta));
