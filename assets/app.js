@@ -65,7 +65,7 @@
   window.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) saveNow(); });
 
-  function afterRender() { if (playing) paintSayButtons(); else icons(); saveState(); }
+  function afterRender() { if (playing) paintSayButtons(); else icons(); hydrateVideos(); saveState(); }
 
   function closeBtn() {
     return '<button type="button" aria-label="Fermer" onclick="closeModal()" class="p-2 rounded-full bg-slate-100 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>';
@@ -1156,8 +1156,7 @@
   }
 
   function productCard(p) {
-    return '<div class="card space-y-2.5">' + (p.photo ? '<div class="relative"><img src="' + p.photo + '" alt="Photo du produit" class="w-full h-36 object-cover rounded-xl">' +
-        (p.hasVideo && String(p.id).indexOf('mine-') === 0 ? '<button type="button" onclick="playOfferVideo(\'' + p.id + '\')" class="absolute right-2 bottom-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/95 text-[12px] font-bold shadow"><i data-lucide="play" class="w-3.5 h-3.5"></i>Vidéo</button>' : '') + '</div>' : '') +
+    return '<div class="card space-y-2.5">' + mediaCarousel(p.photo, p.hasVideo ? { id: p.id } : null, 'h-40') +
       '<div class="flex items-start gap-2.5"><span class="w-10 h-10 rounded-xl ' + p.badgeBg + ' flex items-center justify-center shrink-0"><i data-lucide="' + p.icon + '" class="w-5 h-5"></i></span>' +
       '<div class="flex-1"><div class="flex items-center gap-1.5 flex-wrap"><h2 class="text-[13px] font-extrabold">' + esc(p.title) + '</h2>' + (p.demo ? '<span class="pill bg-slate-200 text-slate-700">Exemple</span>' : '') + (p.formalized ? '<span class="pill bg-xamle-greenPale text-xamle-green">Formalisé ✓</span>' : '') + '</div>' +
       '<p class="text-[12.5px] font-medium text-slate-600">' + esc(p.seller) + '</p><p class="text-[11.5px] text-slate-500 mt-0.5">' + esc(p.region) + '</p></div></div>' +
@@ -1503,6 +1502,37 @@
     }).catch(function () { showToast('Vidéo introuvable sur ce téléphone.'); });
   }
 
+  /* Photo et vidéo ensemble : un cadre qu'on fait glisser (photo, puis vidéo) */
+  function mediaCarousel(photo, video, h) {
+    var slides = [];
+    if (photo) slides.push('<img src="' + photo + '" alt="Photo du produit" class="w-full ' + h + ' object-cover">');
+    if (video) slides.push('<video ' + (video.url ? 'src="' + video.url + '"' : 'data-video-id="' + video.id + '"') + ' controls playsinline preload="metadata" class="w-full ' + h + ' object-cover bg-black"></video>');
+    if (!slides.length) return '';
+    if (slides.length === 1) return '<div class="rounded-2xl overflow-hidden">' + slides[0] + '</div>';
+    var tag = function (icon, label) { return '<span class="absolute left-2 top-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/55 text-white text-[11px] font-bold pointer-events-none"><i data-lucide="' + icon + '" class="w-3.5 h-3.5"></i>' + label + '</span>'; };
+    return '<div class="relative"><div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl" onscroll="mediaDots(this)">' +
+      '<div class="relative w-full shrink-0 snap-center">' + slides[0] + tag('camera', 'Photo') + '</div>' +
+      '<div class="relative w-full shrink-0 snap-center">' + slides[1] + tag('video', 'Vidéo') + '</div></div>' +
+      '<div class="absolute right-2 top-2 flex gap-1 pointer-events-none" data-dots><span class="w-2 h-2 rounded-full ring-1 ring-black/30 bg-white"></span><span class="w-2 h-2 rounded-full ring-1 ring-black/30 bg-white/50"></span></div>' +
+      '<p class="mt-1 text-center text-[11.5px] text-slate-500 flex items-center justify-center gap-1"><i data-lucide="move-horizontal" class="w-3.5 h-3.5"></i>Glissez pour voir la vidéo</p></div>';
+  }
+  function mediaDots(el) {
+    var i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)), dots = el.parentNode.querySelectorAll('[data-dots] span');
+    for (var k = 0; k < dots.length; k++) dots[k].className = 'w-2 h-2 rounded-full ring-1 ring-black/30 ' + (k === i ? 'bg-white' : 'bg-white/50');
+    var vids = el.querySelectorAll('video');
+    for (var j = 0; j < vids.length; j++) if (i === 0) { try { vids[j].pause(); } catch (e) {} }
+  }
+  // Les vidéos gardées dans IndexedDB sont chargées après l'affichage
+  var videoUrls = {};
+  function hydrateVideos() {
+    var els = document.querySelectorAll('video[data-video-id]:not([src])');
+    Array.prototype.forEach.call(els, function (v) {
+      var id = v.getAttribute('data-video-id');
+      if (videoUrls[id]) { v.src = videoUrls[id]; return; }
+      mediaGet(id).then(function (blob) { if (blob) { videoUrls[id] = URL.createObjectURL(blob); v.src = videoUrls[id]; } }).catch(function () {});
+    });
+  }
+
   function mediaBlock(s2) {
     var photo = s2.photo
       ? '<div class="relative rounded-2xl overflow-hidden border border-slate-200"><img src="' + s2.photo + '" alt="Photo du produit" class="w-full h-44 object-cover">' +
@@ -1577,8 +1607,7 @@
     else if (s2.step === 3) body = '<div class="card space-y-4">' + qTitle('coins', 'Votre prix pour 1 kilo', 'v-prix') + bigStepper('price', s2.price, 'FCFA le kilo', 25) +
       '<div class="p-3 rounded-xl bg-xamle-bg text-center"><span class="block text-[12px] text-slate-600">Total pour ' + Number(s2.qty).toLocaleString('fr-FR') + ' kilos</span><span class="block text-[20px] font-extrabold tabular-nums">' + Number(s2.qty * s2.price).toLocaleString('fr-FR') + ' FCFA</span></div></div>';
     else if (s2.step === 4) body = '<div class="card space-y-3">' + qTitle('clipboard-check', 'Votre offre', 'v-publier') +
-      (s2.photo ? '<img src="' + s2.photo + '" alt="Photo du produit" class="w-full h-40 object-cover rounded-2xl">' : '') +
-      (sellVideo ? '<p class="flex items-center gap-1.5 text-[13px] font-bold text-xamle-green"><i data-lucide="video" class="w-4 h-4"></i>Vidéo jointe</p>' : '') +
+      mediaCarousel(s2.photo, sellVideo ? { url: sellVideo.url } : null, 'h-44') +
       '<div class="grid grid-cols-2 gap-2">' + recapTile(act ? act[1] : 'sprout', 'Produit', s2.cat) + recapTile('map-pin', 'Lieu', P.region) +
         recapTile('scale', 'Quantité', Number(s2.qty).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(s2.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div></div>';
     var nav = '<div class="grid grid-cols-2 gap-2.5">' +
@@ -1623,12 +1652,11 @@
         var asking = appState.confirmRemove === o.id;
         var say = o.title + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' kilos, à ' + Number(o.price).toLocaleString('fr-FR') + ' francs le kilo.';
         return '<div class="card space-y-3">' +
-          (o.photo ? '<img src="' + o.photo + '" alt="Photo du produit" class="w-full h-40 object-cover rounded-2xl">' : '') +
+          mediaCarousel(o.photo, o.hasVideo ? { id: o.id } : null, 'h-44') +
           '<div class="flex items-center gap-3"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-7 h-7"></i></span>' +
             '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
             '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
           '<div class="grid grid-cols-2 gap-2">' + recapTile('scale', 'Quantité', Number(o.stock).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>' +
-          (o.hasVideo ? '<button type="button" onclick="playOfferVideo(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl bg-amber-100 text-amber-900 font-bold text-[14px]"><i data-lucide="play" class="w-5 h-5"></i>Voir la vidéo</button>' : '') +
           (asking
             ? '<div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-[13.5px] font-bold text-red-800">Retirer cette offre ?</p><div class="grid grid-cols-2 gap-2">' +
                 '<button type="button" onclick="askRemoveOffer(null)" class="btn-outline !min-h-[44px]">Non</button>' +
@@ -1663,7 +1691,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
