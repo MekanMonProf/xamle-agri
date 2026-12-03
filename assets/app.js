@@ -1505,7 +1505,8 @@
   /* Photo et vidéo ensemble : un cadre qu'on fait glisser (photo, puis vidéo) */
   function mediaCarousel(photo, video, h) {
     var slides = [];
-    if (photo) slides.push('<img src="' + photo + '" alt="Photo du produit" class="w-full ' + h + ' object-cover">');
+    if (photo) slides.push('<div class="relative"><img src="' + photo + '" alt="Photo du produit" class="w-full ' + h + ' object-cover">' +
+      '<a href="' + photo + '" download="xamle-agri-produit.jpg" aria-label="Télécharger la photo" class="absolute right-2 bottom-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 text-[12.5px] font-bold text-xamle-text shadow"><i data-lucide="download" class="w-4 h-4"></i>Télécharger</a></div>');
     if (video) slides.push('<video ' + (video.url ? 'src="' + video.url + '"' : 'data-video-id="' + video.id + '"') + ' controls playsinline preload="metadata" class="w-full ' + h + ' object-cover bg-black"></video>');
     if (!slides.length) return '';
     if (slides.length === 1) return '<div class="rounded-2xl overflow-hidden">' + slides[0] + '</div>';
