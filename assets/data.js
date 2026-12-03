@@ -1,6 +1,6 @@
 /* XAMLE AGRI — données de démonstration (fictives ou à confirmer). Modifiez ce fichier pour mettre à jour le contenu. */
 window.XAMLE_DATA = {
-    "contact": { "tel": "", "whatsapp": "" },
+    "contact": { "tel": "+221 77 538 44 44", "whatsapp": "+221 77 538 44 44" },
     "regions": [
         "Dakar",
         "Diourbel",
