@@ -439,10 +439,10 @@
     'q-membres': 'Écrivez le nom et le numéro de téléphone de chaque membre. Il faut au moins deux membres.',
     'q-vous': 'Écrivez votre nom et votre numéro de téléphone.',
     'q-cni': 'Prenez en photo la carte d\'identité de chaque membre, des deux côtés : le recto, puis le verso. Posez la carte à plat, en pleine lumière.',
-    'q-autre': 'Si vous l\'avez, prenez en photo un certificat de résidence. Ce n\'est pas obligatoire.',
+    'q-autre': 'Prenez en photo le certificat de résidence. Il est obligatoire. Vous pouvez le demander à la mairie ou au chef de village.',
     'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
     'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
-    'q-accord': 'J\'autorise XAMLE AGRI à faire les démarches à ma place et à transmettre mes documents aux administrations. Cochez la case pour accepter.',
+    'q-accord': 'Votre accord. Cochez les deux cases. La première donne à XAMLE AGRI le droit de faire les démarches à votre place. La deuxième accepte que vos informations servent seulement à ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles. Vous pouvez demander à les voir, les corriger ou les supprimer.',
     'suivi-1': 'Votre dossier est envoyé. Un conseiller XAMLE AGRI est en train de le vérifier.',
     'suivi-2': 'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
     'suivi-3': 'Paiement reçu. Le conseiller dépose votre dossier auprès des administrations.',
@@ -452,16 +452,20 @@
     'mode-lire': 'Je lis bien : la version complète, avec tous les écrans.',
     'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
-    'h-dossier': 'Mon dossier : voyez où en est votre dossier et ouvrez vos documents.',
+    'h-dossier': 'Mon dossier : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
     'h-vendre': 'Marché : vendez votre récolte aux acheteurs et voyez vos offres.',
     'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
-    'h-aide': 'Une aide qui peut vous intéresser. Touchez pour en parler à un conseiller.',
+    'h-aide': 'Une aide pour vous : nous remplissons avec vous les formulaires de demande de subvention.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
     'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
     'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.',
-    'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.'
+    'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.',
+    'md-titre': 'Votre structure est formalisée. Voici vos numéros, vos documents, les structures qui peuvent vous accompagner et les offres des partenaires.',
+    'aide-titre': 'Une aide pour vous. Choisissez une aide. Un conseiller XAMLE AGRI remplit le formulaire de demande avec vous, puis le dépose.',
+    'aide-usage': 'À quoi servira l\'argent ? Touchez l\'image.',
+    'aide-envoye': 'Votre demande est envoyée. Le conseiller prépare le formulaire et vous appelle pour le relire et le signer.'
   };
   function ficheText(g) {
     return g.title + '. ' + (g.sub || '') + ' Pourquoi c\'est utile : ' + (g.why || []).join('. ') + '. Ce qu\'il faut préparer : ' + (g.prepare || []).join('. ') + '.';
@@ -578,7 +582,7 @@
   }
   function qTitle(icon, title, audioId) {
     return '<div class="flex items-center gap-2.5"><span class="w-10 h-10 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
-      '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + sayBtn(audioId) + '</div>';
+      '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + (audioId ? sayBtn(audioId) : '') + '</div>';
   }
   // Pictogramme « nombre de personnes » : 1, 3 ou 5 silhouettes
   function people(n, on) {
@@ -633,7 +637,7 @@
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var many = d.membresCat !== 'SEUL';
     return '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'sprout', many ? 'Votre groupement' : 'Votre activité', many ? 'q-groupement' : 'q-activite-infos') +
-        iconField('tag', many ? 'Nom du groupement' : 'Nom de l\'activité (facultatif)', '<input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto">') +
+        iconField('tag', many ? 'Nom du groupement' : 'Nom de l\'activité', '<input class="field-sm" value="' + esc(d.nom) + '" oninput="dossierSet(\'nom\', this.value)" placeholder="Ex. GIE des femmes de Notto">') +
         iconField('map', 'Commune / région', '<input class="field-sm" value="' + esc(d.commune) + '" oninput="dossierSet(\'commune\', this.value)">') +
         iconField('map-pin', 'Adresse du siège (quartier, village)', '<input class="field-sm" value="' + esc(d.adresse) + '" oninput="dossierSet(\'adresse\', this.value)">') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle(many ? 'users' : 'user-round', many ? 'Les membres' + ' <span class="text-[12px] font-semibold text-slate-600">· ' + d.membres.length + ' (minimum ' + st.min + ')</span>' : 'Vous', many ? 'q-membres' : 'q-vous') +
@@ -689,8 +693,9 @@
         }).join('') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'q-cni') +
         d.membres.map(function (m, i) { return cniBlock(d, m, i); }).join('') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('house', 'Autre document <span class="font-normal text-slate-500 text-[13px]">(facultatif)</span>', 'q-autre') +
-        photoSlot('autre', 'Certificat de résidence ou autre', d) + '</div>';
+      '<div class="card space-y-2.5">' + qTitle('house', 'Certificat de résidence <span class="pill bg-red-50 text-red-700 align-middle">Obligatoire</span>', 'q-autre') +
+        photoSlot('autre', 'Certificat de résidence', d) +
+        '<p class="flex items-center gap-1.5 text-[12px] text-slate-600"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>À demander à la mairie ou au chef de village.</p></div>';
   }
 
   function dossierStep4(d) {
@@ -714,9 +719,31 @@
           }).join('') + '</div>' +
         iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'q-accord') +
-      '<label class="flex gap-3 items-start cursor-pointer p-2.5 rounded-xl ' + (d.autorisation ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '"><input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (d.autorisation ? 'checked' : '') + ' onchange="dossierSet(\'autorisation\', this.checked, true)">' +
-        '<span class="text-[13px]">J\'autorise XAMLE AGRI à effectuer les démarches de formalisation en mon nom (et au nom des membres) et à transmettre ces documents aux administrations concernées.</span></label></div>';
+        consentBox('autorisation', d.autorisation, 'file-signature', '<b>Mandat.</b> Je donne mandat à XAMLE AGRI pour accomplir en mon nom' + (d.membresCat !== 'SEUL' ? ' et au nom des membres qui m\'ont désigné(e)' : '') + ' les démarches de formalisation (statuts, RCCM, NINEA) auprès des administrations compétentes. Je certifie que les informations et documents fournis sont exacts' + (d.membresCat !== 'SEUL' ? ' et que chaque membre a donné son accord' : '') + '.') +
+        consentBox('consentDonnees', d.consentDonnees, 'shield-check', '<b>Données personnelles.</b> J\'accepte que XAMLE AGRI traite mes données (identité, téléphone, adresse, photos des pièces) uniquement pour ces démarches et les transmette aux seules administrations concernées, conformément à la loi n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel.') +
+        dataRightsDetails() + '</div>';
   }
+  // Case d'accord (grande, avec icône)
+  function consentBox(field, on, icon, html, setter) {
+    return '<label class="flex gap-3 items-start cursor-pointer p-2.5 rounded-xl ' + (on ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '">' +
+      '<input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (on ? 'checked' : '') + ' onchange="' + (setter || 'dossierSet') + '(\'' + field + '\', this.checked, true)">' +
+      '<span class="flex gap-2 items-start text-[12.5px] leading-snug"><i data-lucide="' + icon + '" class="w-5 h-5 text-xamle-green shrink-0 mt-0.5"></i><span>' + html + '</span></span></label>';
+  }
+  // Information obligatoire sur le traitement des données (loi n° 2008-12)
+  function dataRightsDetails() {
+    return '<details class="rounded-xl border border-slate-200 bg-white p-2.5 text-[12px] text-slate-700">' +
+      '<summary class="font-bold cursor-pointer flex items-center gap-1.5"><i data-lucide="info" class="w-4 h-4"></i>Vos droits sur vos données</summary>' +
+      '<ul class="mt-2 space-y-1 list-disc pl-4">' +
+        '<li><b>Responsable du traitement :</b> XAMLE AGRI [raison sociale et adresse à compléter].</li>' +
+        '<li><b>Finalité :</b> formalisation de votre activité, et rien d\'autre.</li>' +
+        '<li><b>Destinataires :</b> les administrations compétentes (greffe du tribunal, APIX, services fiscaux) et votre conseiller XAMLE AGRI.</li>' +
+        '<li><b>Durée de conservation :</b> [à définir par l\'équipe], puis suppression.</li>' +
+        '<li><b>Vos droits :</b> accès, rectification, opposition et suppression, en contactant votre conseiller XAMLE AGRI.</li>' +
+        '<li><b>Réclamation :</b> vous pouvez saisir la Commission de protection des données personnelles (CDP).</li>' +
+        '<li>Traitement déclaré auprès de la CDP : [numéro de récépissé à obtenir].</li>' +
+      '</ul></details>';
+  }
+
   function recapTile(icon, label, value, warn) {
     return '<div class="flex items-center gap-2 p-2 rounded-xl ' + (warn ? 'bg-amber-50 border border-amber-200' : 'bg-xamle-bg') + '"><span class="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 ' + (warn ? 'text-amber-700' : 'text-xamle-green') + '"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
       '<span class="min-w-0"><span class="block text-[10.5px] text-slate-500">' + label + '</span><span class="block text-[12.5px] font-bold leading-tight break-words">' + esc(value) + '</span></span></div>';
@@ -736,6 +763,7 @@
         return '<li class="flex gap-3 items-center py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
           '<span class="text-[14px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + s + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
       }).join('') + '</ol>' +
+      (finished ? numbersCard(d) : '') +
       '<div class="card space-y-2"><h2 class="text-[15px] font-bold">Mes documents</h2>' +
         (finished
           ? docList(d).map(function (doc) {
@@ -753,6 +781,40 @@
           ? '<button type="button" onclick="dossierRestart()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Recommencer un dossier (démo)</button>'
           : '<button type="button" onclick="dossierAdvance()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Étape suivante (démo)</button>') +
         '<p class="text-[11.5px] text-slate-500">Dans la vraie application, c\'est le conseiller XAMLE AGRI qui fait avancer le dossier.</p></div>';
+  }
+
+  function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
+  // Numéros NINEA et RCCM (spécimens de démonstration, fixés une fois pour le dossier)
+  function dossierNumbers(d) {
+    if (!d.numeros) {
+      var seed = String(d.envoyeLe || '') + (d.nom || '');
+      var h = 0; for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 1000000007;
+      var c = (d.commune || '').toLowerCase();
+      var reg = c.indexOf('dakar') !== -1 ? 'DKR' : c.indexOf('thi') !== -1 ? 'THS' : c.indexOf('saint') !== -1 ? 'STL' : c.indexOf('kaolack') !== -1 ? 'KLK' : c.indexOf('ziguinchor') !== -1 ? 'ZIG' : (c.replace(/[^a-z]/g, '').slice(0, 3).toUpperCase() || 'DKR');
+      var forme = d.membresCat === 'SEUL' ? 'A' : d.membresCat === 'GRAND' ? 'B' : 'C';
+      d.numeros = {
+        ninea: ('00' + String(1000000 + h % 9000000)).slice(-9) + ' 2V2',
+        rccm: 'SN-' + reg + '-' + new Date(d.envoyeLe || Date.now()).getFullYear() + '-' + forme + '-' + ('0000' + (h % 99999)).slice(-5)
+      };
+      saveState();
+    }
+    return d.numeros;
+  }
+  function copyText(t) {
+    try { navigator.clipboard.writeText(t).then(function () { showToast('Numéro copié.'); }, function () { showToast(t); }); } catch (e) { showToast(t); }
+  }
+  function numbersCard(d) {
+    var n = dossierNumbers(d);
+    var row = function (icon, label, value) {
+      return '<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border-2 border-xamle-green/30">' +
+        '<span class="w-12 h-12 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-6 h-6"></i></span>' +
+        '<span class="flex-1 min-w-0"><span class="block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">' + label + '</span>' +
+        '<span class="block ' + (value.length > 14 ? 'text-[15px] tracking-normal' : 'text-[20px] tracking-wide') + ' font-extrabold tabular-nums text-xamle-text whitespace-nowrap">' + value + '</span></span>' +
+        '<button type="button" onclick="copyText(\'' + value + '\')" aria-label="Copier le numéro ' + label + '" class="w-10 h-10 rounded-full bg-xamle-bg text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="copy" class="w-5 h-5"></i></button></div>';
+    };
+    return '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="hash" class="w-5 h-5 text-xamle-green"></i>Mes numéros</h2>' +
+      row('hash', 'NINEA', n.ninea) + row('landmark', 'RCCM', n.rccm) +
+      '<p class="text-[11.5px] font-semibold text-red-700">Numéros de démonstration (spécimen) — sans valeur officielle.</p></div>';
   }
 
   /* Documents « spécimen » générés à partir des informations du dossier */
@@ -794,10 +856,10 @@
         '<p class="mt-2">Siège : ' + lieu + '</p>',
       rccm: '<h3 class="text-center font-extrabold text-[15px]">EXTRAIT D\'IMMATRICULATION AU RCCM</h3>' +
         '<p class="mt-2"><b>Dénomination :</b> ' + name + '</p><p><b>Forme :</b> ' + esc(st.nom) + '</p><p><b>Siège :</b> ' + lieu + '</p>' +
-        '<p><b>N° RCCM :</b> SN-XXX-2026-X-0000</p><p><b>Date :</b> ' + date + '</p>',
+        '<p><b>N° RCCM :</b> ' + dossierNumbers(d).rccm + '</p><p><b>Date :</b> ' + date + '</p>',
       ninea: '<h3 class="text-center font-extrabold text-[15px]">ATTESTATION D\'IMMATRICULATION NINEA</h3>' +
         '<p class="mt-2"><b>Dénomination :</b> ' + name + '</p><p><b>Forme :</b> ' + esc(st.nom) + '</p><p><b>Activité :</b> ' + esc(d.activite) + '</p>' +
-        '<p><b>NINEA :</b> 000000000 0X0</p><p><b>Date :</b> ' + date + '</p>'
+        '<p><b>NINEA :</b> ' + dossierNumbers(d).ninea + '</p><p><b>Date :</b> ' + date + '</p>'
     }[id];
     var title = (docList(d).filter(function (x) { return x.id === id; })[0] || {}).title || 'Document';
     openModal(
@@ -878,7 +940,7 @@
       if (d.step === 2) {
         var st = STATUTS[d.membresCat];
         var filled = d.membres.filter(function (m) { return m.nom.trim() && m.tel.trim(); });
-        if (d.membresCat !== 'SEUL' && !d.nom.trim()) return showToast('Indiquez le nom du groupement.');
+        if (!d.nom.trim()) return showToast(d.membresCat !== 'SEUL' ? 'Indiquez le nom du groupement.' : 'Indiquez le nom de votre activité.');
         if (filled.length < d.membres.length) return showToast('Indiquez le nom et le téléphone de chaque membre.');
         if (d.membres.length < st.min) return showToast('Il faut au moins ' + st.min + ' membres.');
       }
@@ -886,6 +948,7 @@
         var missing = 0;
         d.membres.forEach(function (_, i) { if (!cniPhoto(d, i, 'recto')) missing++; if (!cniPhoto(d, i, 'verso')) missing++; });
         if (missing) return showToast('Il manque ' + missing + ' photo(s) de CNI (recto et verso).');
+        if (!d.pieces.autre) return showToast('Ajoutez la photo du certificat de résidence.');
       }
     }
     d.step = Math.max(1, Math.min(4, d.step + delta));
@@ -895,7 +958,7 @@
 
   function dossierSubmit() {
     var d = dossier();
-    if (!d.autorisation) return showToast('Cochez l\'autorisation pour envoyer votre dossier.');
+    if (!d.autorisation || !d.consentDonnees) return showToast('Cochez les deux cases de « Votre accord » pour envoyer votre dossier.');
     if (!d.telPaiement.trim()) return showToast('Indiquez le numéro pour le paiement.');
     d.envoyeLe = new Date().toISOString();
     d.suivi = 1;
@@ -1400,29 +1463,204 @@
 
   function renderSimpleHome() {
     if (appState.simpleSell) return renderSell();
-    if (appState.simpleView === 'offres') return renderMyOffers();
+    var v = appState.simpleView;
+    if (v === 'offres') return renderMyOffers();
+    if (v === 'dossier') return renderMyFolder();
+    if (v === 'aide') return renderAide();
+    if (v === 'aide-form') return renderAideForm();
     var ds = dossierState(), d = appState.dossier;
-    var dossierBadge = ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
-      : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
-      : d.suivi >= SUIVI.length ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Documents prêts</span>'
-      : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">En cours</span>';
     var mine = (appState.publishedProducts || []).length;
-    var aide = oppData.filter(function (o) { return o.status !== 'Clôturé' && matchesProfile(o); })[0] || oppData.filter(function (o) { return o.status !== 'Clôturé'; })[0];
+    var nbAides = (appState.aides || []).length;
+    // Tant que la formalisation n'est pas terminée : « Me formaliser » ; ensuite : « Mon dossier »
+    var first = isFormalized()
+      ? simpleTile('openMyFolder()', 'formalisation', 'folder-open', 'Mon dossier', 'h-dossier', '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Formalisé ✓</span>')
+      : simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser',
+          ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
+          : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
+          : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
       '<div class="space-y-3.5">' +
         '<div class="flex items-center gap-2"><h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
         '<div class="grid grid-cols-2 gap-3">' +
-          simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser') +
-          simpleTile('openDossier()', 'assistance', 'folder-open', 'Mon dossier', 'h-dossier', dossierBadge) +
+          first +
           simpleTile('openSales()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
-          simpleTile('callAdvisor()', 'opportunites', 'headset', 'Appeler un conseiller', 'h-conseiller') +
+          simpleTile('openAide()', 'opportunites', 'hand-coins', 'Une aide pour vous', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Demande de subvention</span>') +
+          simpleTile('callAdvisor()', 'assistance', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
-        (aide ? '<div class="p-3.5 rounded-3xl bg-amber-50 border-2 border-amber-200 space-y-2.5">' +
-          '<div class="flex items-center gap-3"><span class="w-12 h-12 rounded-2xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="hand-coins" class="w-6 h-6"></i></span>' +
-          '<span class="flex-1"><span class="block text-[11.5px] font-bold uppercase text-amber-900">Une aide pour vous</span><span class="block text-[14px] font-bold leading-snug">' + esc(aide.title) + '</span></span>' +
-          sayBtn('h-aide', 'Une aide pour vous : ' + aide.title + '. ' + (aide.amount ? 'Montant : ' + aide.amount + '. ' : '') + (aide.deadline ? 'Date limite : ' + aide.deadline + '. ' : '') + 'Touchez le bouton pour en parler à un conseiller.') + '</div>' +
-          '<button type="button" onclick="callAdvisor()" class="btn-outline w-full gap-2 !border-amber-400 !text-amber-900"><i data-lucide="phone" class="w-5 h-5"></i>En parler à un conseiller</button></div>' : '') +
       '</div>';
+  }
+  function simpleBack(title, audioId) {
+    return '<div class="flex items-center gap-2"><button type="button" onclick="closeSimpleView()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
+      '<h1 class="flex-1 text-[17px] font-extrabold">' + title + '</h1>' + (audioId ? sayBtn(audioId) : '') + '</div>';
+  }
+  function openSimpleView(v) { stopAudio(); appState.simpleView = v; $('main-content').scrollTop = 0; renderSimpleHome(); afterRender(); }
+  function closeSimpleView() { stopAudio(); appState.simpleView = null; switchTab('accueil'); }
+
+  /* ---------- Mon dossier (après la formalisation) ---------- */
+  var SAE_ICONS = { FORMALISATION: 'landmark', FINANCEMENT: 'hand-coins', ENCADREMENT: 'graduation-cap', NORMES_EXPORT: 'ship', FONCIER_IMPOTS: 'map' };
+  var SAE_COLORS = { FORMALISATION: 'bg-xamle-blueLight text-xamle-blue', FINANCEMENT: 'bg-amber-100 text-amber-800', ENCADREMENT: 'bg-xamle-greenPale text-xamle-green', NORMES_EXPORT: 'bg-sky-100 text-sky-800', FONCIER_IMPOTS: 'bg-orange-100 text-orange-800' };
+  var OPP_ICONS = { Subvention: 'hand-coins', Programme: 'sprout', Concours: 'trophy', Incubation: 'graduation-cap', Formation: 'graduation-cap', Prêt: 'landmark' };
+  function openMyFolder() { openSimpleView('dossier'); }
+  function renderMyFolder() {
+    var d = appState.dossier;
+    if (!isFormalized()) { appState.simpleView = null; return openDossier(); }
+    var st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Mon dossier', 'md-titre') +
+      '<div class="p-3.5 rounded-2xl bg-xamle-green text-white flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="badge-check" class="w-7 h-7"></i></span>' +
+        '<span><span class="block text-[16px] font-extrabold leading-tight">' + esc(d.nom) + '</span><span class="block text-[12.5px] opacity-90">' + esc(st.nom) + ' · formalisé</span></span></div>' +
+      numbersCard(d) +
+      '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes documents</h2>' +
+        docList(d).map(function (doc) {
+          return '<button type="button" onclick="openSpecimen(\'' + doc.id + '\')" class="track-row w-full text-left">' +
+            '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + (doc.icon || 'file-text') + '" class="w-4 h-4"></i></span>' +
+            '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + doc.title + '</span></span><i data-lucide="eye" class="w-5 h-5 text-xamle-green shrink-0"></i></button>';
+        }).join('') + '</div>' +
+      '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="building-2" class="w-5 h-5 text-xamle-green"></i>Structures d\'accompagnement (SAE)</h2>' +
+        '<div class="grid grid-cols-3 gap-2">' + saeData.map(function (sa) {
+          return '<button type="button" onclick="openSae(\'' + sa.id + '\')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border border-slate-200 bg-white hover:border-xamle-green">' +
+            '<span class="w-12 h-12 rounded-xl flex items-center justify-center ' + (SAE_COLORS[sa.category] || 'bg-xamle-greenPale text-xamle-green') + '"><i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i></span>' +
+            '<span class="text-[11.5px] font-extrabold text-center leading-tight">' + esc(sa.acronym) + '</span></button>';
+        }).join('') + '</div></div>' +
+      '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="handshake" class="w-5 h-5 text-xamle-green"></i>Offres des partenaires (PTF)</h2>' +
+        oppCards() + '</div>' +
+    '</div>';
+  }
+  function openSae(id) {
+    var sa = saeData.filter(function (x) { return x.id === id; })[0]; if (!sa) return;
+    openModal('<div class="space-y-3"><div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ' + (SAE_COLORS[sa.category] || '') + '"><i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i></span>' +
+      '<span class="flex-1"><span class="block text-[17px] font-extrabold">' + esc(sa.acronym) + '</span><span class="block text-[12px] text-slate-600">' + esc(sa.name) + '</span></span>' + closeBtn() + '</div>' +
+      (sa.tag ? '<span class="pill bg-xamle-greenPale text-xamle-green">' + esc(sa.tag) + '</span>' : '') +
+      '<p class="text-[13.5px]">' + esc(sa.desc) + '</p>' +
+      (sa.eligibility ? '<p class="text-[12.5px] text-slate-600"><b>Pour qui :</b> ' + esc(sa.eligibility) + '</p>' : '') +
+      (sa.contact ? '<p class="flex items-center gap-1.5 text-[12.5px] text-slate-600"><i data-lucide="map-pin" class="w-4 h-4"></i>' + esc(sa.contact) + '</p>' : '') +
+      '<button type="button" onclick="closeModal(); callAdvisor()" class="btn-primary w-full gap-2"><i data-lucide="headset" class="w-5 h-5"></i>Être orienté par un conseiller</button></div>');
+    icons();
+  }
+  function oppIcon(o) { return OPP_ICONS[o.type] || 'hand-coins'; }
+  function oppCards() {
+    var list = oppData.slice().sort(function (a, b) { return (a.status === 'Clôturé') - (b.status === 'Clôturé'); });
+    return list.map(function (o) {
+      var open = o.status !== 'Clôturé', alert = (appState.aideAlerts || {})[o.id];
+      var say = o.title + '. ' + (o.org ? 'Proposé par ' + o.org + '. ' : '') + (o.amount ? 'Montant : ' + o.amount + '. ' : '') + (open ? (o.deadline ? 'Date limite : ' + o.deadline + '.' : '') : 'Cette offre est clôturée pour le moment.');
+      return '<div class="p-3 rounded-2xl border ' + (open ? 'border-xamle-green/40 bg-white' : 'border-slate-200 bg-xamle-bg') + ' space-y-2">' +
+        '<div class="flex items-start gap-3"><span class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ' + (open ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-500') + '"><i data-lucide="' + oppIcon(o) + '" class="w-6 h-6"></i></span>' +
+          '<span class="flex-1 min-w-0"><span class="block text-[13.5px] font-bold leading-snug">' + esc(o.title) + '</span><span class="block text-[11.5px] text-slate-600">' + esc(o.org) + '</span>' +
+          (o.amount ? '<span class="inline-flex items-center gap-1 mt-1 text-[12px] font-bold text-xamle-green"><i data-lucide="coins" class="w-3.5 h-3.5"></i>' + esc(o.amount) + '</span>' : '') + '</span>' + sayBtn('opp-' + o.id, say) + '</div>' +
+        (open
+          ? '<button type="button" onclick="startAide(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-xamle-green text-white font-bold text-[14px]"><i data-lucide="file-pen" class="w-5 h-5"></i>Faire ma demande</button>'
+          : '<button type="button" onclick="toggleAideAlert(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[40px] rounded-xl border ' + (alert ? 'border-xamle-green text-xamle-green bg-xamle-greenPale' : 'border-slate-300 text-slate-700 bg-white') + ' font-bold text-[13px]"><i data-lucide="' + (alert ? 'bell-ring' : 'bell') + '" class="w-4 h-4"></i>' + (alert ? 'Vous serez prévenu' : 'Clôturé · Me prévenir à la prochaine édition') + '</button>') +
+      '</div>';
+    }).join('');
+  }
+  function toggleAideAlert(id) {
+    appState.aideAlerts = appState.aideAlerts || {};
+    appState.aideAlerts[id] = !appState.aideAlerts[id];
+    saveNow(); renderSimpleHome(); afterRender();
+    if (appState.aideAlerts[id]) showToast('Vous serez prévenu à la prochaine édition.');
+  }
+
+  /* ---------- Une aide pour vous : formulaires de demande de subvention ---------- */
+  var AIDE_STEPS = ['Demande reçue', 'Formulaire préparé par le conseiller', 'Relecture et signature avec vous', 'Dépôt auprès du partenaire', 'Réponse du partenaire'];
+  var AIDE_STEP_ICONS = ['inbox', 'file-pen', 'signature', 'send', 'mail-check'];
+  var AIDE_USAGES = [['MATERIEL', 'Matériel', 'wrench'], ['INTRANTS', 'Intrants, semences', 'sprout'], ['FORMATION', 'Formation', 'graduation-cap'], ['FONDS', 'Fonds de roulement', 'coins']];
+  function openAide() { openSimpleView('aide'); }
+  function goFormaliser() { stopAudio(); appState.simpleView = null; openDossier(); }
+  function renderAide() {
+    var aides = appState.aides || [];
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Une aide pour vous', 'aide-titre') +
+      '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="file-pen" class="w-6 h-6"></i></span>' +
+        '<span class="text-[13px] text-amber-950"><b>Nous remplissons avec vous les formulaires de demande de subvention</b>, puis nous les déposons auprès du partenaire.</span></div>' +
+      (!isFormalized() ? '<div class="p-3 rounded-2xl bg-xamle-blueLight/70 border border-xamle-blue/25 flex gap-3 items-center"><i data-lucide="info" class="w-6 h-6 text-xamle-blue shrink-0"></i><span class="flex-1 text-[12.5px]">La plupart des aides demandent un <b>NINEA</b>. Formalisez-vous d\'abord.</span>' +
+        '<button type="button" onclick="goFormaliser()" class="px-3 py-2 rounded-xl bg-xamle-blue text-white text-[12.5px] font-bold shrink-0">Me formaliser</button></div>' : '') +
+      (aides.length ? '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="folder-clock" class="w-5 h-5 text-xamle-green"></i>Mes demandes</h2>' +
+        aides.map(function (r) {
+          var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'Aide', type: '' };
+          var done = r.step >= AIDE_STEPS.length;
+          return '<button type="button" onclick="openAideRequest(\'' + r.id + '\')" class="track-row w-full text-left">' +
+            '<span class="track-icon bg-amber-100 text-amber-800"><i data-lucide="' + oppIcon(o) + '" class="w-4 h-4"></i></span>' +
+            '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold truncate">' + esc(o.title) + '</span><span class="block text-[11.5px] ' + (done ? 'text-xamle-green font-bold' : 'text-slate-500') + '">' + (done ? 'Réponse reçue' : AIDE_STEPS[Math.min(r.step, AIDE_STEPS.length - 1)]) + '</span></span>' +
+            '<i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i></button>';
+        }).join('') + '</div>' : '') +
+      '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="handshake" class="w-5 h-5 text-xamle-green"></i>Choisissez une aide</h2>' + oppCards() + '</div>' +
+    '</div>';
+  }
+  function startAide(oppId) {
+    appState.aideDraft = { oppId: oppId, usage: '', consent: false };
+    openSimpleView('aide-form');
+  }
+  function aideSet(k, v, rerender) { if (!appState.aideDraft) return; appState.aideDraft[k] = v; if (rerender) { renderAideForm(); afterRender(); } else saveState(); }
+  function renderAideForm() {
+    var dr = appState.aideDraft, o = dr && oppData.filter(function (x) { return x.id === dr.oppId; })[0];
+    if (!o) { appState.simpleView = 'aide'; return renderAide(); }
+    var d = appState.dossier || {}, n = isFormalized() ? dossierNumbers(d) : null;
+    var act = ACTIVITES.filter(function (a) { return a[0] === (d.activite || (P.filieres || [])[0]); })[0];
+    $('main-content').innerHTML = '<div class="space-y-3.5">' +
+      '<div class="flex items-center gap-2"><button type="button" onclick="openSimpleView(\'aide\')" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Ma demande</h1>' + audioToggle() + '</div>' +
+      '<div class="p-3 rounded-2xl bg-white border-2 border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="' + oppIcon(o) + '" class="w-6 h-6"></i></span>' +
+        '<span class="min-w-0"><span class="block text-[13.5px] font-bold leading-snug">' + esc(o.title) + '</span><span class="block text-[11.5px] text-slate-600">' + esc(o.org) + '</span></span></div>' +
+      '<div class="card space-y-2.5">' + qTitle('clipboard-check', 'Vos informations (déjà remplies)', null) +
+        '<div class="grid grid-cols-2 gap-2">' +
+          recapTile('user-round', 'Demandeur', d.nom || P.name) + recapTile('hash', 'NINEA', n ? n.ninea : 'En cours', !n) +
+          recapTile(act ? act[1] : 'sprout', 'Activité', d.activite || (P.filieres || [])[0] || '—') + recapTile('map-pin', 'Lieu', d.commune || P.region) +
+        '</div></div>' +
+      '<div class="card space-y-2.5">' + qTitle('coins', 'À quoi servira l\'argent ?', 'aide-usage') +
+        '<div class="grid grid-cols-2 gap-2">' + AIDE_USAGES.map(function (u) {
+          var on = dr.usage === u[0];
+          return '<button type="button" aria-pressed="' + on + '" onclick="aideSet(\'usage\',\'' + u[0] + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+            '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + u[2] + '" class="w-6 h-6"></i></span><span class="text-[12.5px] font-bold text-center">' + u[1] + '</span></button>';
+        }).join('') + '</div></div>' +
+      '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', null) +
+        consentBox('consent', dr.consent, 'shield-check', 'J\'autorise XAMLE AGRI à remplir et déposer en mon nom cette demande de subvention auprès de « ' + esc(o.org) + ' », et à lui transmettre mes informations pour cette seule demande, conformément à la loi n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel.', 'aideSet') +
+        dataRightsDetails() + '</div>' +
+      '<button type="button" onclick="sendAide()" class="btn-primary w-full gap-2"><i data-lucide="send" class="w-5 h-5"></i>Envoyer au conseiller</button>' +
+    '</div>';
+  }
+  function sendAide() {
+    var dr = appState.aideDraft; if (!dr) return;
+    if (!dr.usage) return showToast('Touchez l\'image : à quoi servira l\'argent ?');
+    if (!dr.consent) return showToast('Cochez la case « Votre accord ».');
+    appState.aides = [{ id: 'aide-' + Date.now(), oppId: dr.oppId, usage: dr.usage, date: new Date().toISOString(), step: 1 }].concat(appState.aides || []);
+    appState.aideDraft = null; saveNow();
+    openSimpleView('aide');
+    showToast('Demande envoyée ! Le conseiller vous appelle.');
+    speak('aide-envoye');
+  }
+  function openAideRequest(id) {
+    var r = (appState.aides || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'Aide', org: '' };
+    var done = r.step >= AIDE_STEPS.length;
+    openModal('<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h2 class="text-[16px] font-extrabold leading-snug">' + esc(o.title) + '</h2>' + closeBtn() + '</div>' +
+      '<ol class="card !py-1">' + AIDE_STEPS.map(function (stp, i) {
+        var state = i < r.step ? 'done' : i === r.step ? 'current' : 'todo';
+        return '<li class="flex gap-3 items-center py-2' + (i ? ' border-t border-slate-100' : '') + '"><span class="step-dot ' + (state === 'done' ? 'bg-xamle-green text-white' : state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-400') + '"><i data-lucide="' + (state === 'done' ? 'check' : AIDE_STEP_ICONS[i]) + '" class="w-4 h-4"></i></span>' +
+          '<span class="text-[13.5px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + stp + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
+      }).join('') + '</ol>' +
+      (r.step >= 2 ? '<button type="button" onclick="openAideForm(\'' + r.id + '\')" class="btn-outline w-full gap-2"><i data-lucide="eye" class="w-5 h-5"></i>Voir le formulaire</button>' : '') +
+      '<button type="button" onclick="closeModal(); callAdvisor()" class="btn-outline w-full gap-2"><i data-lucide="headset" class="w-5 h-5"></i>Contacter mon conseiller</button>' +
+      '<div class="rounded-xl border border-dashed border-slate-300 p-2.5"><button type="button" onclick="aideAdvance(\'' + r.id + '\')" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">' + (done ? 'Supprimer cette demande (démo)' : 'Étape suivante (démo)') + '</button></div></div>');
+    icons();
+  }
+  function aideAdvance(id) {
+    var list = appState.aides || [], r = list.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    if (r.step >= AIDE_STEPS.length) { appState.aides = list.filter(function (x) { return x.id !== id; }); closeModal(); saveNow(); renderSimpleHome(); afterRender(); return; }
+    r.step++; saveNow(); renderSimpleHome(); afterRender(); openAideRequest(id);
+  }
+  function openAideForm(id) {
+    var r = (appState.aides || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || {};
+    var d = appState.dossier || { membres: [] }, n = isFormalized() ? dossierNumbers(d) : { ninea: '[en cours]', rccm: '[en cours]' };
+    var usage = (AIDE_USAGES.filter(function (u) { return u[0] === r.usage; })[0] || [0, '—'])[1];
+    var row = function (k, v) { return '<p><b>' + k + ' :</b> ' + esc(v || '—') + '</p>'; };
+    openModal('<div class="space-y-3"><div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Formulaire de demande</h2>' + closeBtn() + '</div>' +
+      '<div class="relative p-4 rounded-xl bg-white border-2 border-slate-200 text-[12.5px] leading-relaxed overflow-hidden">' +
+        '<div aria-hidden="true" class="pointer-events-none absolute inset-0 flex items-center justify-center"><span class="text-[44px] font-black text-red-600/15 -rotate-[25deg] select-none">SPÉCIMEN</span></div>' +
+        '<div class="relative"><h3 class="text-center font-extrabold text-[14px]">DEMANDE DE SUBVENTION<br>' + esc(o.title || '') + '</h3><p class="text-center text-[11.5px] text-slate-600">' + esc(o.org || '') + '</p>' +
+          '<p class="font-bold mt-2">1. Demandeur</p>' + row('Nom / structure', d.nom || P.name) + row('Forme', (STATUTS[d.membresCat] || STATUTS.SEUL).nom) + row('NINEA', n.ninea) + row('RCCM', n.rccm) + row('Siège', [d.adresse, d.commune].filter(Boolean).join(', ')) + row('Téléphone', P.phone) +
+          '<p class="font-bold mt-2">2. Activité</p>' + row('Filière', d.activite || (P.filieres || [])[0]) + row('Nombre de membres', String((d.membres || []).length || 1)) +
+          '<p class="font-bold mt-2">3. Projet</p>' + row('Utilisation de l\'aide', usage) + '<p>[Description du projet, budget et plan de financement à compléter avec le conseiller selon le formulaire officiel du partenaire]</p>' +
+          '<p class="mt-2">Fait à ' + esc(d.commune || P.region || '—') + ', le ' + new Date(r.date).toLocaleDateString('fr-FR') + '. Signature du demandeur.</p></div></div>' +
+      '<p class="text-[11.5px] font-semibold text-red-700">Spécimen de démonstration — le vrai formulaire est celui du partenaire.</p></div>');
+    icons();
   }
 
   // Appeler un conseiller : numéro géré par l'équipe dans assets/data.js (XAMLE_DATA.contact)
@@ -1771,7 +2009,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    openSales: openSales, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
