@@ -355,7 +355,7 @@
    * --------------------------------------------------------------- */
   var DOSSIER_STEPS = ['Diagnostic', 'Informations', 'Pièces', 'Envoi'];
   var SUIVI_ICONS = ['send', 'user-check', 'wallet', 'landmark', 'file-check'];
-  var SUIVI = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès des administrations', 'Documents disponibles'];
+  var SUIVI = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès de l\'autorité judiciaire', 'Documents disponibles'];
   var STATUTS = {
     SEUL: { nom: 'Entreprise individuelle', min: 1 },
     PETIT: { nom: 'GIE (Groupement d\'Intérêt Économique)', min: 2 },
@@ -445,7 +445,7 @@
     'q-accord': 'Votre accord. Cochez les deux cases. La première donne à XAMLE AGRI le droit de faire les démarches à votre place. La deuxième accepte que vos informations servent seulement à ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles. Vous pouvez demander à les voir, les corriger ou les supprimer.',
     'suivi-1': 'Votre dossier est envoyé. Un conseiller XAMLE AGRI est en train de le vérifier.',
     'suivi-2': 'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
-    'suivi-3': 'Paiement reçu. Le conseiller dépose votre dossier auprès des administrations.',
+    'suivi-3': 'Paiement reçu. Le conseiller dépose votre dossier auprès de l\'autorité judiciaire, au greffe du tribunal.',
     'suivi-4': 'Vos documents sont en cours de préparation. Vous serez prévenu dès qu\'ils seront prêts.',
     'suivi-fin': 'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application.',
     'mode-choix': 'Bienvenue sur XAMLE AGRI. Si vous lisez bien, touchez le livre. Si vous préférez écouter, touchez l\'oreille.',
@@ -455,7 +455,7 @@
     'h-dossier': 'Mon dossier : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
     'h-vendre': 'Marché : vendez votre récolte aux acheteurs et voyez vos offres.',
     'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
-    'h-aide': 'Une aide pour vous : nous remplissons avec vous les formulaires de demande de subvention.',
+    'h-aide': 'Orientation : les appels à candidature, et un service d\'assistance payant pour remplir votre demande.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
@@ -463,8 +463,9 @@
     'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.',
     'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.',
     'md-titre': 'Votre structure est formalisée. Voici vos numéros, vos documents, les structures qui peuvent vous accompagner et les offres des partenaires.',
-    'aide-titre': 'Une aide pour vous. Choisissez une aide. Un conseiller XAMLE AGRI remplit le formulaire de demande avec vous, puis le dépose.',
-    'aide-usage': 'À quoi servira l\'argent ? Touchez l\'image.',
+    'aide-titre': 'Orientation. Choisissez un appel à candidature. Service d\'assistance payant : un conseiller XAMLE AGRI remplit votre demande et la dépose.',
+    'f-prefs': 'Choisissez votre langue : français ou wolof. Puis choisissez : écouter les questions, ou les lire.',
+    'aide-objet': 'Objet de l\'aide, tel qu\'il est indiqué dans l\'appel à candidature.',
     'aide-envoye': 'Votre demande est envoyée. Le conseiller prépare le formulaire et vous appelle pour le relire et le signer.'
   };
   function ficheText(g) {
@@ -605,8 +606,33 @@
       '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser</h1>' + audioToggle() + '</div>';
     var html;
     if (d.envoyeLe) html = head + dossierSuivi(d);
+    else if (isSimple() && !d.prefs) html = head + dossierPrefs();
     else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d);
     $('main-content').innerHTML = '<div class="space-y-3.5">' + html + '</div>';
+  }
+
+  // Version simple : langue (français / wolof) puis vocal ou écrit, avant les questions
+  function bigToggle(onclick, on, icon, label, sub) {
+    return '<button type="button" aria-pressed="' + on + '" onclick="' + onclick + '" class="flex flex-col items-center gap-2 p-3 rounded-3xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+      '<span class="w-16 h-16 rounded-2xl flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + icon + '" class="w-8 h-8"></i></span>' +
+      '<span class="text-[15px] font-extrabold">' + label + '</span>' + (sub ? '<span class="text-[11.5px] text-slate-500 -mt-1">' + sub + '</span>' : '') + '</button>';
+  }
+  function dossierPrefs() {
+    var l = audioLang(), m = appState.formMode || 'VOCAL';
+    return '<div class="card space-y-3">' + qTitle('languages', 'Votre langue', 'f-prefs') +
+        '<div class="grid grid-cols-2 gap-2.5">' + bigToggle("setPrefLang('FR')", l === 'FR', 'flag', 'Français') + bigToggle("setPrefLang('WO')", l === 'WO', 'flag', 'Wolof') + '</div></div>' +
+      '<div class="card space-y-3">' + qTitle('ear', 'Vocal ou écrit ?', null) +
+        '<div class="grid grid-cols-2 gap-2.5">' + bigToggle("setFormMode('VOCAL')", m === 'VOCAL', 'ear', 'Vocal', 'J\'écoute les questions') + bigToggle("setFormMode('ECRIT')", m === 'ECRIT', 'pen-line', 'Écrit', 'Je lis les questions') + '</div></div>' +
+      '<button type="button" onclick="startDossierQuestions()" class="btn-primary w-full gap-2">Commencer<i data-lucide="arrow-right" class="w-5 h-5"></i></button>';
+  }
+  function setPrefLang(l) { appState.audioLang = l; saveNow(); renderDossier(); afterRender(); }
+  function setFormMode(m) { appState.formMode = m; saveNow(); renderDossier(); afterRender(); }
+  function startDossierQuestions() { var d = dossier(); d.prefs = true; if (!appState.formMode) appState.formMode = 'VOCAL'; saveNow(); renderDossier(); afterRender(); autoSpeak(); }
+  // En mode vocal, la question de l'écran est lue d'elle-même
+  function autoSpeak() {
+    if (!isSimple() || appState.formMode === 'ECRIT') return;
+    var b = document.querySelector('#main-content .card button[data-say]');
+    if (b) speak(b.dataset.id, b.dataset.say);
   }
 
   function dossierNav(d) {
@@ -687,10 +713,7 @@
   }
 
   function dossierStep3(d) {
-    return '<div class="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-slate-600">' +
-        [['layout-panel-top', 'À plat'], ['sun', 'En pleine lumière'], ['scan-eye', 'Bien lisible']].map(function (t) {
-          return '<span class="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-slate-200"><i data-lucide="' + t[0] + '" class="w-6 h-6 text-amber-600"></i>' + t[1] + '</span>';
-        }).join('') + '</div>' +
+    return '' +
       '<div class="card space-y-2.5">' + qTitle('id-card', 'Pièce d\'identité (CNI)', 'q-cni') +
         d.membres.map(function (m, i) { return cniBlock(d, m, i); }).join('') + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('house', 'Certificat de résidence <span class="pill bg-red-50 text-red-700 align-middle">Obligatoire</span>', 'q-autre') +
@@ -954,6 +977,7 @@
     d.step = Math.max(1, Math.min(4, d.step + delta));
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender(); saveNow();
+    autoSpeak();
   }
 
   function dossierSubmit() {
@@ -1484,7 +1508,7 @@
         '<div class="grid grid-cols-2 gap-3">' +
           first +
           simpleTile('openSales()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
-          simpleTile('openAide()', 'opportunites', 'hand-coins', 'Une aide pour vous', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Demande de subvention</span>') +
+          simpleTile('openAide()', 'opportunites', 'compass', 'Orientation', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Appels à candidature</span>') +
           simpleTile('callAdvisor()', 'assistance', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
       '</div>';
@@ -1564,14 +1588,14 @@
   var AIDE_STEP_ICONS = ['inbox', 'file-pen', 'signature', 'send', 'mail-check'];
   var AIDE_USAGES = [['MATERIEL', 'Matériel', 'wrench'], ['INTRANTS', 'Intrants, semences', 'sprout'], ['FORMATION', 'Formation', 'graduation-cap'], ['FONDS', 'Fonds de roulement', 'coins']];
   function openAide() { openSimpleView('aide'); }
+  // Objet de l'appel à candidature (données de l'équipe ; repli sur assets/data.js)
+  function oppObjet(o) { if (o.objet) return o.objet; var l = (X.opportunities || []).filter(function (x) { return x.id === o.id; })[0]; return (l && l.objet) || ''; }
   function goFormaliser() { stopAudio(); appState.simpleView = null; openDossier(); }
   function renderAide() {
     var aides = appState.aides || [];
-    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Une aide pour vous', 'aide-titre') +
-      '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="file-pen" class="w-6 h-6"></i></span>' +
-        '<span class="text-[13px] text-amber-950"><b>Nous remplissons avec vous les formulaires de demande de subvention</b>, puis nous les déposons auprès du partenaire.</span></div>' +
-      (!isFormalized() ? '<div class="p-3 rounded-2xl bg-xamle-blueLight/70 border border-xamle-blue/25 flex gap-3 items-center"><i data-lucide="info" class="w-6 h-6 text-xamle-blue shrink-0"></i><span class="flex-1 text-[12.5px]">La plupart des aides demandent un <b>NINEA</b>. Formalisez-vous d\'abord.</span>' +
-        '<button type="button" onclick="goFormaliser()" class="px-3 py-2 rounded-xl bg-xamle-blue text-white text-[12.5px] font-bold shrink-0">Me formaliser</button></div>' : '') +
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Orientation', 'aide-titre') +
+      '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="headset" class="w-6 h-6"></i></span>' +
+        '<span class="text-[13px] text-amber-950"><b>Service d\'assistance payant</b> : un conseiller remplit et dépose votre demande. Tarif : [à définir].</span></div>' +
       (aides.length ? '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="folder-clock" class="w-5 h-5 text-xamle-green"></i>Mes demandes</h2>' +
         aides.map(function (r) {
           var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'Aide', type: '' };
@@ -1603,12 +1627,9 @@
           recapTile('user-round', 'Demandeur', d.nom || P.name) + recapTile('hash', 'NINEA', n ? n.ninea : 'En cours', !n) +
           recapTile(act ? act[1] : 'sprout', 'Activité', d.activite || (P.filieres || [])[0] || '—') + recapTile('map-pin', 'Lieu', d.commune || P.region) +
         '</div></div>' +
-      '<div class="card space-y-2.5">' + qTitle('coins', 'À quoi servira l\'argent ?', 'aide-usage') +
-        '<div class="grid grid-cols-2 gap-2">' + AIDE_USAGES.map(function (u) {
-          var on = dr.usage === u[0];
-          return '<button type="button" aria-pressed="' + on + '" onclick="aideSet(\'usage\',\'' + u[0] + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
-            '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + u[2] + '" class="w-6 h-6"></i></span><span class="text-[12.5px] font-bold text-center">' + u[1] + '</span></button>';
-        }).join('') + '</div></div>' +
+      '<div class="card space-y-2.5">' + qTitle('target', 'Objet', 'aide-objet') +
+        '<p class="text-[14px] font-semibold leading-snug">' + esc(oppObjet(o) || '[Objet à reprendre de l\'appel à candidature]') + '</p>' +
+        '<p class="flex items-center gap-1.5 text-[11.5px] text-slate-500"><i data-lucide="megaphone" class="w-4 h-4"></i>Indiqué dans l\'appel à candidature</p></div>' +
       '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', null) +
         consentBox('consent', dr.consent, 'shield-check', 'J\'autorise XAMLE AGRI à remplir et déposer en mon nom cette demande de subvention auprès de « ' + esc(o.org) + ' », et à lui transmettre mes informations pour cette seule demande, conformément à la loi n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel.', 'aideSet') +
         dataRightsDetails() + '</div>' +
@@ -1617,7 +1638,6 @@
   }
   function sendAide() {
     var dr = appState.aideDraft; if (!dr) return;
-    if (!dr.usage) return showToast('Touchez l\'image : à quoi servira l\'argent ?');
     if (!dr.consent) return showToast('Cochez la case « Votre accord ».');
     appState.aides = [{ id: 'aide-' + Date.now(), oppId: dr.oppId, usage: dr.usage, date: new Date().toISOString(), step: 1 }].concat(appState.aides || []);
     appState.aideDraft = null; saveNow();
@@ -1649,7 +1669,7 @@
     var r = (appState.aides || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
     var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || {};
     var d = appState.dossier || { membres: [] }, n = isFormalized() ? dossierNumbers(d) : { ninea: '[en cours]', rccm: '[en cours]' };
-    var usage = (AIDE_USAGES.filter(function (u) { return u[0] === r.usage; })[0] || [0, '—'])[1];
+    var usage = oppObjet(o) || '—';
     var row = function (k, v) { return '<p><b>' + k + ' :</b> ' + esc(v || '—') + '</p>'; };
     openModal('<div class="space-y-3"><div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Formulaire de demande</h2>' + closeBtn() + '</div>' +
       '<div class="relative p-4 rounded-xl bg-white border-2 border-slate-200 text-[12.5px] leading-relaxed overflow-hidden">' +
@@ -1657,7 +1677,7 @@
         '<div class="relative"><h3 class="text-center font-extrabold text-[14px]">DEMANDE DE SUBVENTION<br>' + esc(o.title || '') + '</h3><p class="text-center text-[11.5px] text-slate-600">' + esc(o.org || '') + '</p>' +
           '<p class="font-bold mt-2">1. Demandeur</p>' + row('Nom / structure', d.nom || P.name) + row('Forme', (STATUTS[d.membresCat] || STATUTS.SEUL).nom) + row('NINEA', n.ninea) + row('RCCM', n.rccm) + row('Siège', [d.adresse, d.commune].filter(Boolean).join(', ')) + row('Téléphone', P.phone) +
           '<p class="font-bold mt-2">2. Activité</p>' + row('Filière', d.activite || (P.filieres || [])[0]) + row('Nombre de membres', String((d.membres || []).length || 1)) +
-          '<p class="font-bold mt-2">3. Projet</p>' + row('Utilisation de l\'aide', usage) + '<p>[Description du projet, budget et plan de financement à compléter avec le conseiller selon le formulaire officiel du partenaire]</p>' +
+          '<p class="font-bold mt-2">3. Projet</p>' + row('Objet', usage) + '<p>[Description du projet, budget et plan de financement à compléter avec le conseiller selon le formulaire officiel du partenaire]</p>' +
           '<p class="mt-2">Fait à ' + esc(d.commune || P.region || '—') + ', le ' + new Date(r.date).toLocaleDateString('fr-FR') + '. Signature du demandeur.</p></div></div>' +
       '<p class="text-[11.5px] font-semibold text-red-700">Spécimen de démonstration — le vrai formulaire est celui du partenaire.</p></div>');
     icons();
@@ -2008,7 +2028,7 @@
     openContractModal: openContractModal, updateContractTotal: updateContractTotal, confirmB2BContract: confirmB2BContract,
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
-    setMode: setMode, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
+    setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
     openSales: openSales, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });

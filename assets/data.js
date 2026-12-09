@@ -301,6 +301,7 @@ window.XAMLE_DATA = {
     "opportunities": [
         {
             "id": "campagne-2026",
+        "objet": "Accès aux intrants agricoles subventionnés (semences, engrais) pour la campagne 2026-2027.",
             "type": "Programme",
             "status": "En cours",
             "title": "Intrants subventionnés — campagne agricole 2026-2027",
@@ -330,6 +331,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "investo-2026",
+        "objet": "Financer un projet d'économie sociale et solidaire en agriculture, élevage ou transformation.",
             "type": "Subvention",
             "status": "Clôturé",
             "title": "Investo in Senegal — subventions ESS (agriculture, élevage, transformation)",
@@ -365,6 +367,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "papes-2026",
+        "objet": "Soutenir des pratiques agroécologiques déjà en place dans une organisation communautaire.",
             "type": "Subvention",
             "status": "Clôturé",
             "title": "PAPeS — petites subventions pour l'agroécologie (cycle 2)",
@@ -406,6 +409,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "ayute-2026",
+        "objet": "Récompenser et accompagner une solution agritech portée par des jeunes.",
             "type": "Concours",
             "status": "Clôturé",
             "title": "AYuTe Africa Challenge Sénégal — 5e édition (agritech jeunes)",
@@ -434,6 +438,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "vitagro-2026",
+        "objet": "Incuber un projet agricole : hébergement, équipements, formation et mentorat.",
             "type": "Incubation",
             "status": "Clôturé",
             "title": "Incubation VITAGRO / NOVAGRI 2026",
