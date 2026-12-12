@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2F6F6E">
+<title>Espace conseiller — XAMLE AGRI</title>
+<link rel="icon" href="assets/favicon.png?v=20261212a" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css?v=20261212a">
+<style>
+  body.cs { display:block; background:#F7F6F2; min-height:100vh; padding:0; }
+  .cs-photo { cursor: zoom-in; }
+  .cs-row.active { background:#E3EFEE; border-color:#2F6F6E; }
+  @keyframes csNew { 0%{background:#FEF3C7} 100%{background:#fff} }
+  .cs-new { animation: csNew 2.5s ease-out; }
+</style>
+</head>
+<body class="cs font-sans text-xamle-text">
+
+<header class="bg-white border-b border-slate-200">
+  <div class="max-w-6xl mx-auto px-5 py-3 flex items-center gap-4">
+    <img src="assets/logo-full.png?v=20261212a" alt="XAMLE AGRI" class="h-10 w-auto">
+    <div class="flex-1">
+      <p class="font-display text-lg font-extrabold leading-tight">Espace conseiller</p>
+      <p class="text-xs text-slate-500">Réception et suivi des dossiers de formalisation</p>
+    </div>
+    <div id="cs-user" class="hidden items-center gap-3 text-sm">
+      <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-xamle-green"><span class="w-2 h-2 rounded-full bg-xamle-green animate-pulse"></span>En direct</span>
+      <span id="cs-email" class="text-slate-600"></span>
+      <button type="button" id="cs-logout" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">Se déconnecter</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-5 py-5">
+
+  <!-- Connexion -->
+  <section id="cs-login" class="hidden max-w-sm mx-auto mt-10 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+    <div>
+      <h1 class="text-xl font-extrabold">Connexion conseiller</h1>
+      <p class="text-sm text-slate-500 mt-1">Réservé à l'équipe XAMLE AGRI.</p>
+    </div>
+    <form id="cs-form" class="space-y-3">
+      <label class="block"><span class="field-label">E-mail</span><input id="cs-in-email" type="email" autocomplete="username" required class="field"></label>
+      <label class="block"><span class="field-label">Mot de passe</span><input id="cs-in-pass" type="password" autocomplete="current-password" required class="field"></label>
+      <p id="cs-login-err" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2"></p>
+      <button type="submit" class="btn-primary w-full">Se connecter</button>
+    </form>
+  </section>
+
+  <!-- Tableau des dossiers -->
+  <section id="cs-app" class="hidden space-y-5">
+    <div id="cs-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+    <div class="grid lg:grid-cols-[360px_1fr] gap-5 items-start">
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="font-extrabold">Dossiers reçus</h2>
+          <span id="cs-refresh" class="text-[11px] text-slate-400"></span>
+        </div>
+        <div id="cs-list" class="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto"></div>
+      </div>
+      <div id="cs-detail" class="bg-white rounded-2xl border border-slate-200 p-5 min-h-[300px]"></div>
+    </div>
+  </section>
+</main>
+
+<div id="cs-zoom" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-6 cursor-zoom-out">
+  <img id="cs-zoom-img" alt="" class="max-w-full max-h-full rounded-lg">
+</div>
+
+<script src="assets/remote.js?v=20261212a"></script>
+<script src="assets/vendor/lucide.min.js?v=20261212a"></script>
+<script src="assets/conseiller.js?v=20261212a"></script>
+</body>
+</html>

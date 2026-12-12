@@ -607,7 +607,7 @@
     var html;
     if (d.envoyeLe) html = head + dossierSuivi(d);
     else if (isSimple() && !d.prefs) html = head + dossierPrefs();
-    else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d);
+    else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d) + (d.step === 1 ? demoProfileBlock() : '');
     $('main-content').innerHTML = '<div class="space-y-3.5">' + html + '</div>';
   }
 
@@ -779,6 +779,10 @@
     var sid = finished ? 'suivi-fin' : 'suivi-' + Math.max(1, d.suivi);
     return '<div class="p-3 rounded-xl ' + (finished ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + ' text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i><span class="flex-1">' +
         (finished ? 'Formalisation terminée ! Vos documents sont disponibles.' : 'Dossier envoyé le ' + date + ' — ' + esc(st.nom)) + '</span>' + sayBtn(sid) + '</div>' +
+      (d.remote
+        ? '<div class="flex items-center gap-2 text-[12.5px] text-slate-600 px-1"><i data-lucide="hash" class="w-4 h-4 text-xamle-green"></i><span>Dossier n° <b class="text-xamle-text">' + esc(d.remote.numero) + '</b> · reçu par XAMLE AGRI</span></div>'
+        : '<div class="flex items-center gap-2 text-[12.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"><i data-lucide="wifi-off" class="w-4 h-4 shrink-0"></i><span>Dossier gardé dans le téléphone : il partira tout seul dès que le réseau revient.</span></div>') +
+      (d.noteConseiller ? '<div class="card !p-3 flex gap-2 items-start"><i data-lucide="message-square-text" class="w-5 h-5 text-xamle-blue shrink-0"></i><span class="text-[13px]"><b>Message du conseiller :</b> ' + esc(d.noteConseiller) + '</span></div>' : '') +
       '<ol class="card !py-1">' + SUIVI.map(function (s, i) {
         var state = i < d.suivi ? 'done' : i === d.suivi ? 'current' : 'todo';
         var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
@@ -802,8 +806,8 @@
         '<p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
         (finished
           ? '<button type="button" onclick="dossierRestart()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Recommencer un dossier (démo)</button>'
-          : '<button type="button" onclick="dossierAdvance()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Étape suivante (démo)</button>') +
-        '<p class="text-[11.5px] text-slate-500">Dans la vraie application, c\'est le conseiller XAMLE AGRI qui fait avancer le dossier.</p></div>';
+          : d.remote ? '' : '<button type="button" onclick="dossierAdvance()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Étape suivante (démo)</button>') +
+        '<p class="text-[11.5px] text-slate-500">' + (d.remote && !finished ? 'Votre conseiller fait avancer le dossier depuis l\'espace conseiller : cet écran se met à jour tout seul.' : 'Dans la vraie application, c\'est le conseiller XAMLE AGRI qui fait avancer le dossier.') + '</p></div>';
   }
 
   function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
@@ -908,6 +912,114 @@
     renderDossier(); afterRender(); saveNow();
   }
 
+  // ---------- Profil de démonstration (Awa Ndiaye) ----------
+  function demoProfileBlock() {
+    return '<div class="rounded-xl border border-dashed border-slate-300 p-3 space-y-2">' +
+      '<p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
+      '<button type="button" onclick="fillDemoProfile()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold flex items-center justify-center gap-2"><i data-lucide="wand-sparkles" class="w-4 h-4"></i>Remplir avec le profil d\'Awa (démo)</button>' +
+      '<p class="text-[11.5px] text-slate-500">Remplit le dossier avec une productrice fictive et des pièces « spécimen ». Les deux cases d\'accord restent à cocher.</p></div>';
+  }
+  // Pièces fictives dessinées dans le téléphone, marquées SPÉCIMEN
+  function specimenImage(kind) {
+    var portrait = kind === 'certificat', W = portrait ? 460 : 640, H = portrait ? 640 : 404;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    var bg = g.createLinearGradient(0, 0, W, H);
+    if (portrait) { bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#f4f4f0'); }
+    else { bg.addColorStop(0, '#e7f1ea'); bg.addColorStop(0.5, '#fbf6e4'); bg.addColorStop(1, '#f6e7e2'); }
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#9aa7a0'; g.lineWidth = 3; g.strokeRect(6, 6, W - 12, H - 12);
+    g.fillStyle = '#2B2B26'; g.textBaseline = 'top';
+    function t(txt, x, y, size, bold, color) { g.font = (bold ? '700 ' : '400 ') + size + 'px Inter, Arial, sans-serif'; g.fillStyle = color || '#2B2B26'; g.fillText(txt, x, y); }
+    function line(y, label, val) { t(label, 230, y, 13, false, '#64748B'); t(val, 230, y + 16, 19, true); }
+    if (kind === 'recto') {
+      t('DOCUMENT FICTIF', 24, 22, 15, true, '#2F6F6E'); t('Pièce d\'identité — démonstration XAMLE AGRI', 24, 42, 14, false, '#475569');
+      g.fillStyle = '#d7dfdb'; g.fillRect(28, 90, 175, 220);
+      g.fillStyle = '#9fb0a8'; g.beginPath(); g.arc(115, 165, 42, 0, 7); g.fill(); g.beginPath(); g.ellipse(115, 290, 75, 60, 0, Math.PI, 0); g.fill();
+      line(92, 'Prénom', 'AWA'); line(142, 'Nom', 'NDIAYE'); line(192, 'Né(e) le', '01/01/1990'); line(242, 'Lieu', 'THIÈS');
+    } else if (kind === 'verso') {
+      t('DOCUMENT FICTIF — VERSO', 24, 22, 15, true, '#2F6F6E');
+      line(80, 'Adresse', 'MÉDINA FALL, THIÈS'); line(130, 'Délivrée le', '01/01/2024'); line(180, 'Expire le', '01/01/2034');
+      g.fillStyle = '#ffffff'; g.fillRect(20, 300, W - 40, 80);
+      g.font = '700 20px monospace'; g.fillStyle = '#475569';
+      g.fillText('SPECIMEN<<<<<<<<<<<<<<<<<<<<<<<', 34, 312); g.fillText('NDIAYE<<AWA<<<<<<<<<<<<<<<<<<<<', 34, 344);
+    } else {
+      t('DOCUMENT FICTIF', 28, 26, 14, true, '#2F6F6E');
+      g.textAlign = 'center'; t('CERTIFICAT DE RÉSIDENCE', W / 2, 80, 24, true); t('Commune de Thiès', W / 2, 116, 16, false, '#475569'); g.textAlign = 'left';
+      ['Le chef de quartier certifie que', 'Madame Awa NDIAYE', 'réside au quartier Médina Fall,', 'commune de Thiès.', '', 'Fait pour servir et valoir ce que de droit.']
+        .forEach(function (l, i) { t(l, 40, 190 + i * 32, i === 1 ? 20 : 17, i === 1); });
+      t('Signature et cachet', 260, 520, 14, false, '#64748B');
+      g.strokeStyle = '#2A7DA8'; g.lineWidth = 3; g.beginPath(); g.arc(330, 580, 34, 0, 7); g.stroke();
+    }
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-0.42);
+    g.font = '900 ' + (portrait ? 74 : 86) + 'px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(220, 38, 38, 0.30)'; g.fillText('SPÉCIMEN', 0, 0); g.restore();
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+  function fillDemoProfile() {
+    var d = dossier();
+    d.membresCat = 'SEUL'; d.activite = ACTIVITES[0][0];
+    d.nom = 'Les Jardins d\'Awa'; d.commune = 'Thiès'; d.adresse = 'Quartier Médina Fall';
+    d.membres = [{ nom: 'Awa Ndiaye', tel: '77 000 12 34' }];
+    d.telPaiement = '77 000 12 34'; d.paiement = 'WAVE';
+    d.pieces = { 'cni-0-recto': specimenImage('recto'), 'cni-0-verso': specimenImage('verso'), autre: specimenImage('certificat') };
+    d.autorisation = false; d.consentDonnees = false;
+    renderDossier(); afterRender(); saveNow();
+    showToast('Profil d\'Awa chargé : touchez « Suivant » pour parcourir le dossier.');
+  }
+
+  // ---------- Envoi réel à l'espace conseiller (Supabase) ----------
+  function remoteOk() { return !!(window.XamleRemote && window.XamleRemote.submitDossier); }
+  function dossierPayload(d) {
+    return {
+      forme: (STATUTS[d.membresCat] || STATUTS.SEUL).nom, nom_activite: d.nom, activite: d.activite,
+      commune: d.commune, adresse: d.adresse, membres: d.membres, pieces: d.pieces,
+      paiement: d.paiement, tel_paiement: d.telPaiement, langue: appState.audioLang === 'WO' ? 'Wolof' : 'Français',
+      consentement: { mandat: !!d.autorisation, donnees: !!d.consentDonnees, loi: '2008-12', accepte_le: d.envoyeLe }
+    };
+  }
+  function refreshView() {
+    var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (!$('modal-backdrop').classList.contains('hidden') || typing) return;
+    if (appState.openDossier) { renderDossier(); afterRender(); }
+    else if (appState.simpleView === 'dossier') { renderSimpleHome(); afterRender(); }
+    else if (appState.currentTab === 'accueil' && !appState.simpleView && !appState.simpleSell) switchTab('accueil');
+  }
+  var syncing = false;
+  function syncDossier() {
+    var d = appState.dossier;
+    if (!d || !d.envoyeLe || d.remote || syncing || !remoteOk()) return;
+    syncing = true;
+    window.XamleRemote.submitDossier(dossierPayload(d)).then(function (r) {
+      syncing = false;
+      if (appState.dossier !== d) return;
+      d.remote = { id: r.id, numero: r.numero, jeton: r.jeton }; d.remoteErr = false;
+      saveNow(); refreshView();
+      showToast('Dossier n° ' + r.numero + ' reçu par XAMLE AGRI.');
+    }).catch(function (e) {
+      syncing = false; d.remoteErr = true; saveNow();
+      console.warn('[XAMLE] Envoi du dossier différé :', e.message);
+    });
+  }
+  function pollDossier() {
+    var d = appState.dossier;
+    if (!d || !d.remote || d.suivi >= SUIVI.length || !remoteOk() || document.hidden) return;
+    window.XamleRemote.dossierStatus(d.remote.id, d.remote.jeton).then(function (r) {
+      if (!r || appState.dossier !== d) return;
+      var changed = r.statut !== d.suivi || (r.note || '') !== (d.noteConseiller || '');
+      if (!changed) return;
+      var advanced = r.statut > d.suivi;
+      d.suivi = r.statut; d.noteConseiller = r.note || '';
+      saveNow(); refreshView();
+      if (advanced) {
+        showToast(d.suivi >= SUIVI.length ? 'Félicitations, vos documents sont disponibles !' : 'Votre conseiller a validé : ' + SUIVI[d.suivi - 1].toLowerCase() + '.');
+        try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+      }
+    }).catch(function () {});
+  }
+  setInterval(function () { syncDossier(); pollDossier(); }, 6000);
+  window.addEventListener('online', syncDossier);
+
   function dossierSet(field, value, rerender) {
     var d = dossier();
     d[field] = value;
@@ -985,10 +1097,11 @@
     if (!d.autorisation || !d.consentDonnees) return showToast('Cochez les deux cases de « Votre accord » pour envoyer votre dossier.');
     if (!d.telPaiement.trim()) return showToast('Indiquez le numéro pour le paiement.');
     d.envoyeLe = new Date().toISOString();
-    d.suivi = 1;
+    d.suivi = 1; d.remote = null;
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender(); saveNow();
     showToast('Dossier envoyé ! Un conseiller XAMLE AGRI va le vérifier.');
+    syncDossier();
   }
 
   function bceFlow() {
@@ -2020,7 +2133,7 @@
   var api = {
     switchTab: switchTab, toggleUserRole: toggleUserRole, showToast: showToast, openModal: openModal, closeModal: closeModal,
     openNotificationsModal: openNotificationsModal, openGuide: openGuide, closeGuide: closeGuide,
-    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, openSpecimen: openSpecimen, speak: speak, setAudioLang: setAudioLang, setProvider: setProvider, setPhonePay: setPhonePay,
+    openDossier: openDossier, closeDossier: closeDossier, dossierSet: dossierSet, dossierMember: dossierMember, dossierAddMember: dossierAddMember, dossierRemoveMember: dossierRemoveMember, dossierPhoto: dossierPhoto, dossierMove: dossierMove, dossierSubmit: dossierSubmit, dossierAdvance: dossierAdvance, dossierRestart: dossierRestart, fillDemoProfile: fillDemoProfile, openSpecimen: openSpecimen, speak: speak, setAudioLang: setAudioLang, setProvider: setProvider, setPhonePay: setPhonePay,
     updateDiagnostic: updateDiagnostic, toggleDoc: toggleDoc, executeFormalizationPayment: executeFormalizationPayment,
     openCertificateModal: openCertificateModal, setSaeSearch: setSaeSearch, setSaeFilter: setSaeFilter, openSaeDetail: openSaeDetail,
     openVoiceModal: openVoiceModal, setVoiceLang: setVoiceLang, selectVoicePreset: selectVoicePreset,

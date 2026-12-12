@@ -1,0 +1,266 @@
+/* =====================================================================
+ * XAMLE AGRI — Espace conseiller
+ * Le conseiller se connecte (compte Supabase listé dans public.conseillers),
+ * voit les dossiers envoyés depuis l'application et les fait avancer.
+ * Le téléphone du producteur relit le statut toutes les quelques secondes.
+ * ===================================================================== */
+(function () {
+  'use strict';
+
+  var URL_ = window.XamleRemote.url, KEY = window.XamleRemote.key;
+  var SESSION_KEY = 'xamle_conseiller_session';
+  var ETAPES = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès de l\'autorité judiciaire', 'Documents disponibles'];
+  var COURT = ['Reçu', 'Vérification', 'Paiement', 'Dépôt', 'Terminé'];
+  var PILL = ['bg-amber-100 text-amber-900', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-greenPale text-xamle-green'];
+
+  var lastSig = '', session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icons() { try { lucide.createIcons(); } catch (e) {} }
+  function fmtDate(iso, withTime) {
+    var d = new Date(iso);
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (withTime ? ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '');
+  }
+  function ago(iso) {
+    var s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return 'à l\'instant';
+    if (s < 3600) return 'il y a ' + Math.round(s / 60) + ' min';
+    if (s < 86400) return 'il y a ' + Math.round(s / 3600) + ' h';
+    return fmtDate(iso);
+  }
+
+  // ---------- Session (connexion e-mail + mot de passe) ----------
+  function saveSession(s) {
+    session = s;
+    try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function auth(grant, body) {
+    return fetch(URL_ + '/auth/v1/token?grant_type=' + grant, {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'Connexion refusée');
+        return { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, email: j.user && j.user.email };
+      });
+    });
+  }
+  function token() {
+    if (!session) return Promise.reject(new Error('non connecté'));
+    if (Date.now() < session.exp) return Promise.resolve(session.access);
+    return auth('refresh_token', { refresh_token: session.refresh }).then(function (s) { saveSession(s); return s.access; });
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    return token().then(function (t) {
+      var h = { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (opts.prefer) h.Prefer = opts.prefer;
+      return fetch(URL_ + '/rest/v1/' + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    }).then(function (r) {
+      if (r.status === 401) { logout(); throw new Error('Session expirée'); }
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
+      return r.status === 204 ? null : r.json();
+    });
+  }
+
+  // ---------- Écrans ----------
+  function showLogin(msg) {
+    $('cs-app').classList.add('hidden'); $('cs-user').classList.add('hidden'); $('cs-user').classList.remove('flex');
+    $('cs-login').classList.remove('hidden');
+    var e = $('cs-login-err');
+    if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else e.classList.add('hidden');
+  }
+  function showApp() {
+    $('cs-login').classList.add('hidden'); $('cs-app').classList.remove('hidden');
+    $('cs-user').classList.remove('hidden'); $('cs-user').classList.add('flex');
+    $('cs-email').textContent = session.email || '';
+    refresh();
+  }
+  function logout() { saveSession(null); dossiers = []; selected = null; showLogin(); }
+
+  $('cs-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var btn = ev.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Connexion…';
+    auth('password', { email: $('cs-in-email').value.trim(), password: $('cs-in-pass').value })
+      .then(function (s) { saveSession(s); $('cs-in-pass').value = ''; showApp(); })
+      .catch(function (e) { showLogin(/invalid/i.test(e.message) ? 'E-mail ou mot de passe incorrect.' : e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Se connecter'; });
+  });
+  $('cs-logout').addEventListener('click', logout);
+
+  // ---------- Données ----------
+  function refresh() {
+    if (!session || busy) return;
+    api('dossiers?select=*&order=cree_le.desc').then(function (rows) {
+      var fresh = {};
+      rows.forEach(function (r) { if (!firstLoad && !seen[r.id]) fresh[r.id] = true; seen[r.id] = true; });
+      var sig = rows.map(function (r) { return r.id + r.maj_le; }).join('|');
+      if (sig === lastSig && !Object.keys(fresh).length) { $('cs-refresh').textContent = 'Mis à jour ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return; }
+      lastSig = sig;
+      dossiers = rows;
+      if (!selected && rows.length) selected = rows[0].id;
+      if (Object.keys(fresh).length) { selected = Object.keys(fresh)[0]; confirmDel = false; ding(); }
+      firstLoad = false;
+      if (!rows.length && session && !isConseillerChecked) checkConseiller();
+      render(fresh);
+      $('cs-refresh').textContent = 'Mis à jour ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }).catch(function (e) { $('cs-refresh').textContent = 'Hors ligne'; console.warn(e.message); });
+  }
+  var isConseillerChecked = false, notConseiller = false;
+  function checkConseiller() {
+    isConseillerChecked = true;
+    api('rpc/est_conseiller', { method: 'POST', body: {} }).then(function (ok) { notConseiller = !ok; render({}); }).catch(function () {});
+  }
+  function ding() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.5);
+    } catch (e) {}
+  }
+
+  function update(id, patch, msg) {
+    busy = true;
+    return api('dossiers?id=eq.' + id, { method: 'PATCH', body: patch, prefer: 'return=representation' }).then(function (rows) {
+      busy = false;
+      if (rows && rows[0]) dossiers = dossiers.map(function (d) { return d.id === id ? rows[0] : d; });
+      render({}); if (msg) toast(msg);
+    }).catch(function (e) { busy = false; toast('Erreur : ' + e.message); });
+  }
+
+  // ---------- Rendu ----------
+  function stat(icon, label, n, cls) {
+    return '<div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3"><span class="w-11 h-11 rounded-xl flex items-center justify-center ' + cls + '"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
+      '<span><span class="block text-2xl font-extrabold leading-none">' + n + '</span><span class="block text-xs text-slate-500 mt-1">' + label + '</span></span></div>';
+  }
+  function render(fresh) {
+    var c = function (f) { return dossiers.filter(f).length; };
+    $('cs-stats').innerHTML =
+      stat('inbox', 'Dossiers reçus', dossiers.length, 'bg-slate-100 text-slate-700') +
+      stat('user-check', 'À vérifier', c(function (d) { return d.statut === 1; }), 'bg-amber-100 text-amber-800') +
+      stat('loader', 'En cours', c(function (d) { return d.statut > 1 && d.statut < 5; }), 'bg-xamle-blueLight text-xamle-blue') +
+      stat('badge-check', 'Formalisés', c(function (d) { return d.statut === 5; }), 'bg-xamle-greenPale text-xamle-green');
+
+    $('cs-list').innerHTML = dossiers.length ? dossiers.map(function (d) {
+      return '<button type="button" data-id="' + d.id + '" class="cs-row w-full text-left px-4 py-3 border-l-4 border-transparent flex gap-3 items-start hover:bg-slate-50' + (d.id === selected ? ' active' : '') + (fresh[d.id] ? ' cs-new' : '') + '">' +
+        '<span class="flex-1 min-w-0"><span class="flex items-center gap-2"><span class="text-[11px] font-bold text-slate-400">' + esc(d.numero) + '</span>' + (fresh[d.id] ? '<span class="pill bg-amber-400 text-white">Nouveau</span>' : '') + '</span>' +
+        '<span class="block font-bold truncate">' + esc(d.nom_activite) + '</span>' +
+        '<span class="block text-xs text-slate-500 truncate">' + esc([d.forme, d.commune].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<span class="text-right shrink-0"><span class="pill ' + PILL[d.statut - 1] + '">' + COURT[d.statut - 1] + '</span><span class="block text-[11px] text-slate-400 mt-1">' + ago(d.cree_le) + '</span></span></button>';
+    }).join('') : '<p class="p-5 text-sm text-slate-500">' + (notConseiller
+      ? 'Ce compte n\'est pas enregistré comme conseiller. Ajoutez son e-mail dans la table « conseillers ».'
+      : 'Aucun dossier pour l\'instant. Envoyez-en un depuis l\'application : il apparaîtra ici en quelques secondes.') + '</p>';
+    Array.prototype.forEach.call($('cs-list').querySelectorAll('[data-id]'), function (b) {
+      b.addEventListener('click', function () { selected = b.getAttribute('data-id'); confirmDel = false; render({}); });
+    });
+    renderDetail();
+    icons();
+  }
+
+  function photo(src, label) {
+    return '<figure class="space-y-1"><img src="' + src + '" alt="' + esc(label) + '" class="cs-photo w-full h-28 object-cover rounded-xl border border-slate-200" data-zoom="1">' +
+      '<figcaption class="text-[11px] font-semibold text-slate-500">' + esc(label) + '</figcaption></figure>';
+  }
+  function missing(label) {
+    return '<div class="space-y-1"><div class="h-28 rounded-xl border-2 border-dashed border-red-200 bg-red-50 flex items-center justify-center text-xs font-bold text-red-700">Manquant</div><p class="text-[11px] font-semibold text-slate-500">' + esc(label) + '</p></div>';
+  }
+  function info(label, value) {
+    return '<div><p class="text-[11px] font-bold uppercase text-slate-400">' + label + '</p><p class="text-sm font-semibold">' + esc(value || '—') + '</p></div>';
+  }
+
+  function renderDetail() {
+    var d = dossiers.filter(function (x) { return x.id === selected; })[0];
+    var box = $('cs-detail');
+    if (!d) { box.innerHTML = '<p class="text-sm text-slate-500">Sélectionnez un dossier.</p>'; return; }
+    var p = d.pieces || {}, cons = d.consentement || {}, membres = d.membres || [];
+    var next = d.statut < 5 ? ETAPES[d.statut] : null;
+
+    box.innerHTML =
+      '<div class="flex items-start gap-3 flex-wrap">' +
+        '<div class="flex-1 min-w-[220px]"><p class="text-xs font-bold text-slate-400">Dossier ' + esc(d.numero) + ' · reçu le ' + fmtDate(d.cree_le, true) + '</p>' +
+        '<h2 class="text-2xl font-extrabold">' + esc(d.nom_activite) + '</h2>' +
+        '<p class="text-sm text-slate-600">' + esc(d.forme || '') + (d.activite ? ' · ' + esc(d.activite) : '') + '</p></div>' +
+        '<span class="pill !text-xs !px-3 !py-1 ' + PILL[d.statut - 1] + '">' + ETAPES[d.statut - 1] + '</span>' +
+      '</div>' +
+
+      // Étapes + action
+      '<div class="mt-5 p-4 rounded-2xl bg-xamle-bg space-y-4">' +
+        '<ol class="grid grid-cols-5 gap-1">' + ETAPES.map(function (e, i) {
+          var done = i < d.statut, cur = i === d.statut - 1;
+          return '<li class="text-center"><span class="mx-auto w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold ' +
+            (done ? 'bg-xamle-green text-white' : 'bg-white border border-slate-300 text-slate-400') + (cur ? ' ring-4 ring-xamle-green/20' : '') + '">' + (done ? '✓' : i + 1) + '</span>' +
+            '<span class="block text-[11px] font-semibold mt-1 leading-tight ' + (done ? 'text-xamle-text' : 'text-slate-400') + '">' + COURT[i] + '</span></li>';
+        }).join('') + '</ol>' +
+        '<div class="flex flex-wrap gap-2">' +
+          (next ? '<button type="button" id="cs-next" class="btn-primary !min-h-[44px] !text-sm gap-2 flex-1"><i data-lucide="check" class="w-4 h-4"></i>Valider : ' + esc(next.toLowerCase()) + '</button>'
+                : '<p class="flex-1 text-sm font-bold text-xamle-green flex items-center gap-2"><i data-lucide="badge-check" class="w-5 h-5"></i>Formalisation terminée : le producteur voit ses documents.</p>') +
+          (d.statut > 1 ? '<button type="button" id="cs-prev" class="btn-outline !min-h-[44px] !text-sm">Revenir d\'une étape</button>' : '') +
+        '</div>' +
+        '<p class="text-[11.5px] text-slate-500">Le téléphone du producteur se met à jour tout seul en quelques secondes.</p>' +
+      '</div>' +
+
+      // Identité
+      '<div class="mt-5 grid sm:grid-cols-3 gap-4">' +
+        info('Commune', d.commune) + info('Adresse', d.adresse) + info('Langue', d.langue) +
+        info('Paiement', d.paiement === 'ORANGE_MONEY' ? 'Orange Money' : d.paiement === 'WAVE' ? 'Wave' : d.paiement) + info('Numéro de paiement', d.tel_paiement) + info('Membres', membres.length) +
+      '</div>' +
+
+      // Pièces
+      '<h3 class="mt-6 font-extrabold">Pièces d\'identité</h3>' +
+      '<div class="mt-2 space-y-4">' + membres.map(function (m, i) {
+        var r = p['cni-' + i + '-recto'] || p['cni-' + i], v = p['cni-' + i + '-verso'];
+        return '<div><p class="text-sm font-bold mb-2">' + esc(m.nom || 'Membre ' + (i + 1)) + (m.tel ? ' <span class="font-normal text-slate-500">· ' + esc(m.tel) + '</span>' : '') + '</p>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' + (r ? photo(r, 'CNI recto') : missing('CNI recto')) + (v ? photo(v, 'CNI verso') : missing('CNI verso')) + '</div></div>';
+      }).join('') + '</div>' +
+      '<h3 class="mt-5 font-extrabold">Certificat de résidence</h3>' +
+      '<div class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">' + (p.autre ? photo(p.autre, 'Certificat de résidence') : missing('Certificat de résidence')) + '</div>' +
+
+      // Consentement
+      '<h3 class="mt-6 font-extrabold">Accord du producteur</h3>' +
+      '<ul class="mt-2 space-y-1.5 text-sm">' +
+        '<li class="flex gap-2 items-center"><i data-lucide="' + (cons.mandat ? 'check-circle-2' : 'x-circle') + '" class="w-4 h-4 ' + (cons.mandat ? 'text-xamle-green' : 'text-red-600') + '"></i>Mandat donné à XAMLE AGRI pour les démarches</li>' +
+        '<li class="flex gap-2 items-center"><i data-lucide="' + (cons.donnees ? 'check-circle-2' : 'x-circle') + '" class="w-4 h-4 ' + (cons.donnees ? 'text-xamle-green' : 'text-red-600') + '"></i>Consentement au traitement des données (loi n° 2008-12)</li>' +
+        '<li class="text-xs text-slate-500 pl-6">Accepté le ' + (cons.accepte_le ? fmtDate(cons.accepte_le, true) : '—') + '</li>' +
+      '</ul>' +
+
+      // Message
+      '<h3 class="mt-6 font-extrabold">Message au producteur</h3>' +
+      '<div class="mt-2 flex gap-2"><input id="cs-note" class="field-sm flex-1" maxlength="200" placeholder="Ex. : Merci, votre dossier est complet." value="' + esc(d.note_conseiller || '') + '">' +
+        '<button type="button" id="cs-note-send" class="px-4 rounded-xl bg-xamle-blue text-white text-sm font-bold">Envoyer</button></div>' +
+
+      // Suppression (démo)
+      '<div class="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs">' +
+        (confirmDel
+          ? '<span class="text-red-700 font-semibold">Supprimer définitivement ce dossier ?</span><button type="button" id="cs-del-yes" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Oui, supprimer</button><button type="button" id="cs-del-no" class="px-3 py-1.5 rounded-lg border border-slate-300 font-bold">Annuler</button>'
+          : '<button type="button" id="cs-del" class="text-slate-400 hover:text-red-700 font-semibold">Supprimer ce dossier</button>') +
+      '</div>';
+
+    var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
+    on('cs-next', function () { update(d.id, { statut: d.statut + 1 }, 'Étape validée : ' + ETAPES[d.statut].toLowerCase()); });
+    on('cs-prev', function () { update(d.id, { statut: d.statut - 1 }); });
+    on('cs-note-send', function () { update(d.id, { note_conseiller: $('cs-note').value.trim() || null }, 'Message envoyé au producteur'); });
+    on('cs-del', function () { confirmDel = true; renderDetail(); icons(); });
+    on('cs-del-no', function () { confirmDel = false; renderDetail(); icons(); });
+    on('cs-del-yes', function () {
+      api('dossiers?id=eq.' + d.id, { method: 'DELETE' }).then(function () {
+        dossiers = dossiers.filter(function (x) { return x.id !== d.id; }); selected = dossiers[0] ? dossiers[0].id : null; confirmDel = false; render({}); toast('Dossier supprimé');
+      }).catch(function (e) { toast('Erreur : ' + e.message); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-zoom]'), function (img) {
+      img.addEventListener('click', function () { $('cs-zoom-img').src = img.src; $('cs-zoom').classList.remove('hidden'); });
+    });
+  }
+  $('cs-zoom').addEventListener('click', function () { $('cs-zoom').classList.add('hidden'); });
+
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-xamle-text text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg';
+    t.textContent = msg; document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 2600);
+  }
+
+  // ---------- Démarrage ----------
+  try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
+  if (session) showApp(); else showLogin();
+  setInterval(function () { if (!document.hidden && document.activeElement !== $('cs-note')) refresh(); }, 4000);
+})();

@@ -75,5 +75,21 @@
     });
   }
 
-  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, cached: cached };
+  function rpc(name, body) {
+    return fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error('Supabase ' + r.status + ' : ' + t.slice(0, 160)); });
+      return r.json();
+    });
+  }
+  // Envoi du dossier de formalisation à l'espace conseiller → { id, numero, jeton }
+  function submitDossier(payload) { return rpc('soumettre_dossier', { d: payload }); }
+  // Statut du dossier (le producteur ne lit que le statut, avec son jeton)
+  function dossierStatus(id, jeton) { return rpc('statut_dossier', { p_id: id, p_jeton: jeton }); }
+
+  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, cached: cached,
+    submitDossier: submitDossier, dossierStatus: dossierStatus };
 })();
