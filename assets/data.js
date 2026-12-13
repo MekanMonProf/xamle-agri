@@ -234,6 +234,79 @@ window.XAMLE_DATA = {
                 "Facture proforma matériel agricole"
             ],
             "contact": "Centre des Services Fiscaux régional"
+        },
+        {
+            "id": "ana",
+            "acronym": "ANA",
+            "name": "Agence nationale de l'aquaculture",
+            "category": "ENCADREMENT",
+            "tag": "Pisciculture",
+            "desc": "Favorise le développement de l'aquaculture : conception des projets, encadrement technique et suivi des pisciculteurs.",
+            "eligibility": "Producteurs, GIE et entreprises de pisciculture.",
+            "docs": [
+                "CNI valide"
+            ],
+            "contact": "Bureaux et antennes régionales • Tél. : à confirmer"
+        },
+        {
+            "id": "plasepri",
+            "acronym": "PLASEPRI",
+            "name": "Plateforme d'appui au secteur privé et à la valorisation de la diaspora",
+            "category": "FINANCEMENT",
+            "tag": "Financement des PME",
+            "desc": "Soutient la création et le renforcement des petites et moyennes entreprises, notamment par des crédits accordés via les mutuelles d'épargne et de crédit partenaires.",
+            "eligibility": "[À confirmer par l'équipe]",
+            "docs": [
+                "CNI valide",
+                "NINEA ou Récépissé GIE"
+            ],
+            "contact": "Tél. : à confirmer"
+        },
+        {
+            "id": "onfp",
+            "acronym": "ONFP",
+            "name": "Office national de formation professionnelle",
+            "category": "ENCADREMENT",
+            "tag": "Formation",
+            "desc": "Formation professionnelle et renforcement des compétences. [Offre pour les producteurs à confirmer par l'équipe]",
+            "eligibility": "[À confirmer par l'équipe]",
+            "docs": [
+                "CNI valide"
+            ],
+            "contact": "Tél. : à confirmer"
+        },
+        {
+            "id": "unappp",
+            "acronym": "UNAPPP",
+            "name": "[Nom complet à confirmer]",
+            "category": "ENCADREMENT",
+            "tag": "[À confirmer]",
+            "desc": "[Description à compléter par l'équipe]",
+            "eligibility": "[À confirmer]",
+            "docs": [],
+            "contact": "Tél. : à confirmer"
+        },
+        {
+            "id": "senegal-numerique",
+            "acronym": "Sénégal Numérique",
+            "name": "Sénégal Numérique SA",
+            "category": "ENCADREMENT",
+            "tag": "Numérique",
+            "desc": "[Rôle pour les producteurs à préciser par l'équipe]",
+            "eligibility": "[À confirmer]",
+            "docs": [],
+            "contact": "Tél. : à confirmer"
+        },
+        {
+            "id": "fondstap",
+            "acronym": "FONDSTAP",
+            "name": "[Nom complet à confirmer]",
+            "category": "FINANCEMENT",
+            "tag": "[À confirmer]",
+            "desc": "[Description à compléter par l'équipe]",
+            "eligibility": "[À confirmer]",
+            "docs": [],
+            "contact": "Tél. : à confirmer"
         }
     ],
     "saeCategories": {

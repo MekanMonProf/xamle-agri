@@ -48,8 +48,19 @@
       id: p.id, category: p.filiere, title: p.produit, seller: p.vendeur, region: p.region || '',
       stock: p.quantite, unit: p.unite, price: p.prix, formalized: p.formalise,
       availability: p.disponibilite || '', icon: p.icone || 'sprout',
-      badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green', demo: !!p.demo
+      badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green', demo: !!p.demo,
+      photo: p.photo || null, phone: p.telephone || ''
     };
+  }
+
+  // Le jeton secret d'une offre n'est jamais lu par l'application
+  var STOCK_COLS = 'id,filiere,produit,vendeur,region,quantite,unite,prix,formalise,disponibilite,icone,couleur,demo,cree_le,photo,telephone';
+
+  // Seulement les offres du Marché (rafraîchies à l'ouverture du Marché)
+  function loadOffers() {
+    return get('stocks?select=' + STOCK_COLS + '&publie=eq.true&order=demo.asc,cree_le.desc')
+      .catch(function () { return get('stocks?select=*&publie=eq.true&order=demo.asc,cree_le.desc'); })
+      .then(function (rows) { return rows.map(mapStock); });
   }
 
   function cached() {
@@ -61,7 +72,8 @@
       get('opportunites?select=*&publie=eq.true&order=ordre.asc'),
       get('structures?select=*&publie=eq.true&order=ordre.asc'),
       get('guides?select=*&publie=eq.true&order=ordre.asc'),
-      get('stocks?select=*&publie=eq.true&order=demo.asc,cree_le.desc')
+      get('stocks?select=' + STOCK_COLS + '&publie=eq.true&order=demo.asc,cree_le.desc')
+        .catch(function () { return get('stocks?select=*&publie=eq.true&order=demo.asc,cree_le.desc'); })
     ]).then(function (res) {
       var data = {
         opportunities: res[0].map(mapOpportunity),
@@ -90,6 +102,10 @@
   // Statut du dossier (le producteur ne lit que le statut, avec son jeton)
   function dossierStatus(id, jeton) { return rpc('statut_dossier', { p_id: id, p_jeton: jeton }); }
 
-  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, cached: cached,
-    submitDossier: submitDossier, dossierStatus: dossierStatus };
+  // Offres du Marché : publier sans compte (→ { id, jeton }) et retirer avec le jeton
+  function publishOffer(o) { return rpc('publier_offre', { o: o }); }
+  function removeOffer(id, jeton) { return rpc('retirer_offre', { p_id: id, p_jeton: jeton }); }
+
+  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, cached: cached,
+    submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer };
 })();

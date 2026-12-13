@@ -416,6 +416,9 @@
   var ACTIVITES = [['Maraîchage', 'carrot'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
     ['Pisciculture', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
 
+  function actAudioId(name) {
+    return 'act-' + String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0];
+  }
   function stepper(step) {
     return '<div class="flex items-start justify-between px-1">' + DOSSIER_STEPS.map(function (lbl, i) {
       var n = i + 1, done = n < step, cur = n === step;
@@ -442,6 +445,13 @@
     'q-autre': 'Prenez en photo le certificat de résidence. Il est obligatoire. Vous pouvez le demander à la mairie ou au chef de village.',
     'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
     'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
+    'st-SEUL': 'Je travaille seul.',
+    'st-PETIT': 'Nous sommes 2 à 10.',
+    'st-GRAND': 'Plus de 10 membres.',
+    'act-maraichage': 'Maraîchage.', 'act-cereales': 'Céréales locales.', 'act-elevage': 'Élevage.', 'act-aviculture': 'Aviculture.',
+    'act-pisciculture': 'Pisciculture.', 'act-apiculture': 'Apiculture.', 'act-transformation': 'Transformation.',
+    'acc-mandat': 'Première case : le mandat. Vous donnez à XAMLE AGRI le droit de faire, en votre nom, les démarches de formalisation auprès des administrations. Vous certifiez que vos informations et vos documents sont exacts.',
+    'acc-donnees': 'Deuxième case : vos données personnelles. Vous acceptez que XAMLE AGRI utilise votre identité, votre téléphone, votre adresse et les photos de vos pièces seulement pour ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles.',
     'q-accord': 'Votre accord. Cochez les deux cases. La première donne à XAMLE AGRI le droit de faire les démarches à votre place. La deuxième accepte que vos informations servent seulement à ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles. Vous pouvez demander à les voir, les corriger ou les supprimer.',
     'suivi-1': 'Votre dossier est envoyé. Un conseiller XAMLE AGRI est en train de le vérifier.',
     'suivi-2': 'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
@@ -503,8 +513,18 @@
     });
     icons();
   }
-  function finished(id) { if (playing && playing.id === id) { playing = null; paintSayButtons(); } }
+  var audioQueue = [];
+  function finished(id) {
+    if (playing && playing.id === id) {
+      playing = null; paintSayButtons();
+      if (audioQueue.length) { var next = audioQueue.shift(); setTimeout(function () { if (!playing) speak(next); }, 250); }
+    }
+  }
+  // Lire plusieurs phrases à la suite (ex. : la réponse choisie, puis la question suivante)
+  function speakSeq(ids) { stopAudio(); speak(ids[0]); audioQueue = ids.slice(1); }
+  function vocalMode() { return isSimple() && appState.formMode !== 'ECRIT'; }
   function stopAudio() {
+    audioQueue = [];
     if (playing && playing.audio) { try { playing.audio.pause(); } catch (e) {} }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     if (playing) { playing = null; paintSayButtons(); }
@@ -581,6 +601,9 @@
   function sayBtn(id, text) {
     return '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="' + id + '" data-say="' + esc(text || AUDIO_TEXTS[id] || '') + '" aria-label="Écouter" class="w-10 h-10 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-5 h-5"></i></button>';
   }
+  function miniSayBtn(id) {
+    return '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="' + id + '" data-say="' + esc(AUDIO_TEXTS[id] || '') + '" aria-label="Écouter" class="w-8 h-8 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shadow-sm"><i data-lucide="volume-2" class="w-4 h-4"></i></button>';
+  }
   function qTitle(icon, title, audioId) {
     return '<div class="flex items-center gap-2.5"><span class="w-10 h-10 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-5 h-5"></i></span>' +
       '<h2 class="flex-1 text-[15px] font-bold leading-snug">' + title + '</h2>' + (audioId ? sayBtn(audioId) : '') + '</div>';
@@ -603,7 +626,7 @@
   function renderDossier() {
     var d = dossier();
     var head = '<div class="flex items-center gap-1"><button type="button" onclick="closeDossier()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser</h1>' + audioToggle() + '</div>';
+      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser</h1>' + (isSimple() && d.prefs ? '' : audioToggle()) + '</div>';
     var html;
     if (d.envoyeLe) html = head + dossierSuivi(d);
     else if (isSimple() && !d.prefs) html = head + dossierPrefs();
@@ -651,9 +674,10 @@
       '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'q-activite') +
         '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
           var on = a[0] === d.activite;
-          return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'activite\',\'' + a[0].replace(/'/g, "\\'") + '\', true)" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+          return '<div class="relative"><button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'activite\',\'' + a[0].replace(/'/g, "\\'") + '\', true)" class="w-full h-full flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
             '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
-            '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
+            '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>' +
+            '<span class="absolute -top-1.5 -right-1.5">' + miniSayBtn(actAudioId(a[0])) + '</span></div>';
         }).join('') + '</div></div>' +
       (st ? '<div class="p-3 rounded-xl bg-xamle-blueLight/70 border border-xamle-blue/25 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-white text-xamle-blue flex items-center justify-center shrink-0"><i data-lucide="' + (d.membresCat === 'SEUL' ? 'user-round' : 'users') + '" class="w-6 h-6"></i></span><span class="flex-1"><span class="block text-[11px] font-bold uppercase text-xamle-blue">Statut conseillé</span>' +
         '<span class="block text-[15px] font-extrabold">' + st.nom + '</span><span class="block text-[12px] text-slate-600 mt-0.5">Un conseiller le confirmera avec vous. Frais : [à définir par l\'équipe]</span></span></div>' : '');
@@ -747,10 +771,13 @@
         dataRightsDetails() + '</div>';
   }
   // Case d'accord (grande, avec icône)
+  var CONSENT_AUDIO = { autorisation: 'acc-mandat', consentDonnees: 'acc-donnees' };
   function consentBox(field, on, icon, html, setter) {
-    return '<label class="flex gap-3 items-start cursor-pointer p-2.5 rounded-xl ' + (on ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '">' +
+    var aid = CONSENT_AUDIO[field];
+    return '<div class="flex gap-2 items-start p-2.5 rounded-xl ' + (on ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '"><label class="flex-1 flex gap-3 items-start cursor-pointer">' +
       '<input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (on ? 'checked' : '') + ' onchange="' + (setter || 'dossierSet') + '(\'' + field + '\', this.checked, true)">' +
-      '<span class="flex gap-2 items-start text-[12.5px] leading-snug"><i data-lucide="' + icon + '" class="w-5 h-5 text-xamle-green shrink-0 mt-0.5"></i><span>' + html + '</span></span></label>';
+      '<span class="flex gap-2 items-start text-[12.5px] leading-snug"><i data-lucide="' + icon + '" class="w-5 h-5 text-xamle-green shrink-0 mt-0.5"></i><span>' + html + '</span></span></label>' +
+      (aid ? miniSayBtn(aid) : '') + '</div>';
   }
   // Information obligatoire sur le traitement des données (loi n° 2008-12)
   function dataRightsDetails() {
@@ -1022,7 +1049,13 @@
 
   function dossierSet(field, value, rerender) {
     var d = dossier();
+    var changed = d[field] !== value;
     d[field] = value;
+    // Mode vocal : la réponse choisie est lue, puis la question suivante
+    if (rerender && changed && vocalMode() && !d.envoyeLe) {
+      if (field === 'membresCat') setTimeout(function () { speakSeq(['st-' + value, 'q-activite']); }, 0);
+      else if (field === 'activite') setTimeout(function () { speakSeq([actAudioId(value)]); }, 0);
+    }
     if (field === 'membresCat') {
       if (value === 'SEUL') d.membres = d.membres.slice(0, 1);
       else while (d.membres.length < 2) d.membres.push({ nom: '', tel: '' });
@@ -1590,11 +1623,11 @@
 
   // Tuile photo de l'accueil simple
   function simpleTile(onclick, img, icon, label, audioId, badge) {
-    return '<div class="relative rounded-3xl overflow-hidden bg-white border-2 border-slate-200 shadow-sm">' +
-      '<button type="button" onclick="' + onclick + '" class="block w-full text-left">' +
-        '<span class="block relative h-[104px]"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="w-full h-full object-cover">' +
-          '<span class="absolute left-3 bottom-[-22px] w-12 h-12 rounded-2xl bg-xamle-green text-white flex items-center justify-center ring-4 ring-white"><i data-lucide="' + icon + '" class="w-6 h-6"></i></span></span>' +
-        '<span class="block px-3 pt-7 pb-3"><span class="block text-[15.5px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
+    return '<div class="relative rounded-3xl overflow-hidden bg-white border-2 border-slate-200 shadow-sm min-h-0 flex">' +
+      '<button type="button" onclick="' + onclick + '" class="flex flex-col w-full text-left">' +
+        '<span class="block relative flex-1 min-h-[96px]"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="absolute inset-0 w-full h-full object-cover">' +
+          '<span class="absolute left-3 bottom-[-26px] w-14 h-14 rounded-2xl bg-xamle-green text-white flex items-center justify-center ring-4 ring-white"><i data-lucide="' + icon + '" class="w-7 h-7"></i></span></span>' +
+        '<span class="block px-3 pt-8 pb-3.5"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
       '</button><span class="absolute right-2 top-2">' + sayBtn(audioId) + '</span></div>';
   }
 
@@ -1602,6 +1635,7 @@
     if (appState.simpleSell) return renderSell();
     var v = appState.simpleView;
     if (v === 'offres') return renderMyOffers();
+    if (v === 'marche') return renderMarket();
     if (v === 'dossier') return renderMyFolder();
     if (v === 'aide') return renderAide();
     if (v === 'aide-form') return renderAideForm();
@@ -1616,11 +1650,11 @@
           : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
-      '<div class="space-y-3.5">' +
+      '<div class="flex flex-col gap-3 h-full min-h-[520px]">' +
         '<div class="flex items-center gap-2"><h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
-        '<div class="grid grid-cols-2 gap-3">' +
+        '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
-          simpleTile('openSales()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
+          simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
           simpleTile('openAide()', 'opportunites', 'compass', 'Orientation', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Appels à candidature</span>') +
           simpleTile('callAdvisor()', 'assistance', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
@@ -1816,17 +1850,30 @@
     stopAudio();
     var f = (P.filieres || [])[0];
     if (sellVideo) { URL.revokeObjectURL(sellVideo.url); sellVideo = null; }
-    appState.simpleSell = { step: 1, cat: ACTIVITES.some(function (a) { return a[0] === f; }) ? f : '', qty: 100, price: 300, photo: null };
+    appState.simpleSell = { step: 1, cats: [], items: {}, photo: null };
     renderSell(); afterRender();
   }
-  function sellSet(k, v) {
-    var s2 = appState.simpleSell; if (!s2) return;
-    if (k === 'qty') s2.qty = Math.max(10, s2.qty + v);
-    else if (k === 'price') s2.price = Math.max(25, s2.price + v);
-    else s2[k] = v;
+  // Ancien format (un seul produit) → plusieurs produits
+  function sellState() {
+    var s2 = appState.simpleSell; if (!s2) return null;
+    if (!s2.cats) { s2.cats = s2.cat ? [s2.cat] : []; s2.items = {}; if (s2.cat) s2.items[s2.cat] = { qty: s2.qty || 100, price: s2.price || 300 }; }
+    return s2;
+  }
+  function sellItem(s2, cat) { if (!s2.items[cat]) s2.items[cat] = { qty: 100, price: 300 }; return s2.items[cat]; }
+  // Choix multiple : toucher une image ajoute ou retire le produit
+  function sellToggle(cat) {
+    var s2 = sellState(); if (!s2) return;
+    var i = s2.cats.indexOf(cat);
+    if (i >= 0) s2.cats.splice(i, 1); else { s2.cats.push(cat); sellItem(s2, cat); }
     renderSell(); afterRender();
-    // Choisir le produit ouvre l'appareil photo (pour rassurer l'acheteur)
-    if (k === 'cat' && s2.step === 1) { var cam = $('sell-photo'); if (cam) cam.click(); }
+    if (i < 0 && isSimple()) speak(actAudioId(cat));
+  }
+  function sellSet(k, v, cat) {
+    var s2 = sellState(); if (!s2) return;
+    var it = sellItem(s2, cat || s2.cats[0]);
+    if (k === 'qty') it.qty = Math.max(10, it.qty + v);
+    else if (k === 'price') it.price = Math.max(25, it.price + v);
+    renderSell(); afterRender();
   }
 
   /* Photo et vidéo du produit
@@ -1998,28 +2045,103 @@
   }
   function sellMove(dir) {
     var s2 = appState.simpleSell; if (!s2) return;
-    if (dir < 0 && s2.step === 1) { stopAudio(); appState.simpleSell = null; return switchTab('accueil'); }
-    if (dir > 0 && s2.step === 1 && !s2.cat) return showToast('Touchez l\'image de votre produit.');
+    if (dir < 0 && s2.step === 1) { stopAudio(); appState.simpleSell = null; return isSimple() ? openMarket() : switchTab('accueil'); }
+    sellState();
+    if (dir > 0 && s2.step === 1 && !s2.cats.length) return showToast('Touchez l\'image d\'au moins un produit.');
     stopAudio(); s2.step += dir; $('main-content').scrollTop = 0; renderSell(); afterRender();
   }
   function sellPublish() {
-    var s2 = appState.simpleSell; if (!s2) return;
-    var act = ACTIVITES.filter(function (a) { return a[0] === s2.cat; })[0];
-    var prod = {
-      id: 'mine-' + Date.now(), category: s2.cat, title: s2.cat, seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region,
-      stock: s2.qty, unit: 'Kg', price: s2.price, formalized: dossierState() === 'SENT' && appState.dossier.suivi >= SUIVI.length,
-      availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green',
-      photo: s2.photo || null, hasVideo: !!sellVideo
-    };
-    if (sellVideo) {
-      var vid = sellVideo; sellVideo = null;
-      mediaPut(prod.id, vid.blob).catch(function () { prod.hasVideo = false; saveNow(); showToast('La vidéo n\'a pas pu être gardée sur ce téléphone.'); })
-        .then(function () { URL.revokeObjectURL(vid.url); });
-    }
-    appState.publishedProducts = [prod].concat(appState.publishedProducts || []);
-    productsData.unshift(prod);
-    s2.step = 5; saveNow(); stopAudio(); renderSell(); afterRender();
+    var s2 = sellState(); if (!s2 || !s2.cats.length) return;
+    var vid = sellVideo; sellVideo = null;
+    var stamp = Date.now();
+    var prods = s2.cats.map(function (cat, n) {
+      var act = ACTIVITES.filter(function (a) { return a[0] === cat; })[0], it = sellItem(s2, cat);
+      var prod = {
+        id: 'mine-' + stamp + '-' + n, category: cat, title: cat, seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region,
+        stock: it.qty, unit: 'Kg', price: it.price, formalized: isFormalized(),
+        availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green',
+        photo: s2.photo || null, hasVideo: !!vid, mine: true
+      };
+      if (vid) mediaPut(prod.id, vid.blob).catch(function () { prod.hasVideo = false; saveNow(); });
+      return prod;
+    });
+    if (vid) setTimeout(function () { URL.revokeObjectURL(vid.url); }, 4000);
+    appState.publishedProducts = prods.concat(appState.publishedProducts || []);
+    prods.slice().reverse().forEach(function (p) { productsData.unshift(p); });
+    s2.step = 5; s2.published = prods.length; saveNow(); stopAudio(); renderSell(); afterRender();
     speak('v-publie');
+    prods.forEach(syncOffer);
+  }
+
+  // ---------- Offres partagées entre vendeurs (Supabase) ----------
+  function shrinkPhoto(src, max, q) {
+    return new Promise(function (ok) {
+      if (!src) return ok(null);
+      var img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q));
+      };
+      img.onerror = function () { ok(null); }; img.src = src;
+    });
+  }
+  function syncOffer(prod) {
+    if (!window.XamleRemote || !window.XamleRemote.publishOffer || prod.remote) return;
+    shrinkPhoto(prod.photo, 480, 0.6).then(function (ph) {
+      return window.XamleRemote.publishOffer({
+        filiere: prod.category, produit: prod.title, vendeur: appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : P.name,
+        region: P.region || '', quantite: prod.stock, prix: prod.price, formalise: !!prod.formalized,
+        icone: prod.icon, telephone: P.phone || '', photo: ph
+      });
+    }).then(function (r) {
+      prod.remote = { id: r.id, jeton: r.jeton };
+      (appState.publishedProducts || []).forEach(function (x) { if (x.id === prod.id) x.remote = prod.remote; });
+      saveNow();
+    }).catch(function (e) { console.warn('[XAMLE] Offre gardée sur le téléphone :', e.message); });
+  }
+  function syncPendingOffers() { (appState.publishedProducts || []).forEach(function (p) { if (!p.remote) syncOffer(p); }); }
+  window.addEventListener('online', syncPendingOffers);
+  function myRemoteIds() { return (appState.publishedProducts || []).map(function (p) { return p.remote && p.remote.id; }).filter(Boolean); }
+  function otherOffers() {
+    var mine = myRemoteIds();
+    return productsData.filter(function (p) { return !p.mine && String(p.id).indexOf('mine-') !== 0 && mine.indexOf(p.id) < 0; })
+      .sort(function (a, b) { return (!!a.demo) - (!!b.demo); });
+  }
+  function refreshMarket() {
+    if (!window.XamleRemote) return;
+    window.XamleRemote.loadOffers().then(function (list) {
+      var mine = (appState.publishedProducts || []), mineIds = myRemoteIds();
+      productsData = mine.concat(list.filter(function (p) { return mineIds.indexOf(p.id) < 0; }));
+      if (appState.simpleView === 'marche') { renderMarket(); afterRender(); }
+    }).catch(function () {});
+  }
+  function openMarket() { stopAudio(); appState.simpleSell = null; appState.simpleView = 'marche'; $('main-content').scrollTop = 0; renderMarket(); afterRender(); refreshMarket(); }
+  function phoneLink(t) { var n = String(t || '').replace(/[^0-9+]/g, ''); if (n && n[0] !== '+' && n.length === 9) n = '+221' + n; return n; }
+  function renderMarket() {
+    var mine = (appState.publishedProducts || []).length, others = otherOffers();
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Marché', 'h-vendre') +
+      '<div class="grid grid-cols-2 gap-2.5">' +
+        '<button type="button" onclick="startSell()" class="flex flex-col items-center gap-2 p-4 rounded-3xl bg-xamle-green text-white"><span class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center"><i data-lucide="hand-coins" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Vendre</span></button>' +
+        '<button type="button" onclick="' + (mine ? 'showMyOffers()' : 'startSell()') + '" class="flex flex-col items-center gap-2 p-4 rounded-3xl bg-white border-2 border-slate-200"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center"><i data-lucide="shopping-basket" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Mes offres' + (mine ? ' (' + mine + ')' : '') + '</span></button>' +
+      '</div>' +
+      '<h2 class="flex items-center gap-2 text-[15px] font-extrabold pt-1"><i data-lucide="store" class="w-5 h-5 text-xamle-green"></i>Les offres des autres vendeurs</h2>' +
+      (others.length ? others.map(function (o) {
+        var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
+        return '<div class="card !p-3 space-y-2.5">' +
+          '<div class="flex gap-3">' +
+            (o.photo ? '<img src="' + o.photo + '" alt="" onclick="zoomPhoto(this.src)" class="w-20 h-20 rounded-2xl object-cover shrink-0 cursor-zoom-in">'
+                     : '<span class="w-20 h-20 rounded-2xl flex items-center justify-center shrink-0 ' + esc(o.badgeBg || 'bg-xamle-greenPale text-xamle-green') + '"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-9 h-9"></i></span>') +
+            '<span class="flex-1 min-w-0"><span class="flex items-start gap-1"><span class="flex-1 block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' + (o.demo ? '<span class="pill bg-slate-100 text-slate-500 shrink-0">Exemple</span>' : '') + '</span>' +
+              '<span class="block text-[12.5px] text-slate-600 truncate">' + esc(o.seller || '') + (o.region ? ' · ' + esc(o.region) : '') + '</span>' +
+              '<span class="block text-[13.5px] font-bold mt-1">' + Number(o.stock).toLocaleString('fr-FR') + ' ' + esc(o.unit === 'Kg' ? 'kg' : o.unit) + ' · ' + Number(o.price).toLocaleString('fr-FR') + ' FCFA/' + esc(o.unit === 'Kg' ? 'kg' : o.unit) + '</span>' +
+              (o.formalized ? '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-xamle-green mt-0.5"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i>Vendeur formalisé</span>' : '') + '</span>' +
+            sayBtn('m-' + o.id, say) + '</div>' +
+          (tel ? '<div class="grid grid-cols-2 gap-2"><a href="tel:' + tel + '" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-xamle-green text-white text-[14px] font-bold"><i data-lucide="phone" class="w-4 h-4"></i>Appeler</a>' +
+                   '<a href="https://wa.me/' + tel.replace('+', '') + '" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#25D366] text-white text-[14px] font-bold"><i data-lucide="message-circle" class="w-4 h-4"></i>WhatsApp</a></div>' : '') +
+        '</div>';
+      }).join('') : '<p class="text-[13px] text-slate-500 card">Pas encore d\'offre d\'autres vendeurs. Elles apparaîtront ici dès qu\'ils publieront.</p>') +
+    '</div>';
   }
   function bigStepper(k, value, unit, step) {
     var b = function (sign, icon) {
@@ -2028,39 +2150,65 @@
     return '<div class="flex items-center gap-3">' + b(-1, 'minus') +
       '<div class="flex-1 text-center"><span class="block text-[34px] font-extrabold leading-none tabular-nums">' + Number(value).toLocaleString('fr-FR') + '</span><span class="block text-[13px] font-bold text-slate-600 mt-1">' + unit + '</span></div>' + b(1, 'plus') + '</div>';
   }
+  function smallStepper(k, cat, value, unit, step) {
+    var b = function (sign, icon) {
+      return '<button type="button" onclick="sellSet(\'' + k + '\',' + (sign * step) + ',\'' + cat.replace(/'/g, "\\'") + '\')" aria-label="' + (sign > 0 ? 'Plus' : 'Moins') + '" class="w-12 h-12 rounded-xl bg-xamle-green text-white flex items-center justify-center shrink-0 active:scale-95"><i data-lucide="' + icon + '" class="w-6 h-6"></i></button>';
+    };
+    return '<div class="flex items-center gap-2">' + b(-1, 'minus') +
+      '<div class="flex-1 text-center"><span class="block text-[24px] font-extrabold leading-none tabular-nums">' + Number(value).toLocaleString('fr-FR') + '</span><span class="block text-[11.5px] font-bold text-slate-600 mt-0.5">' + unit + '</span></div>' + b(1, 'plus') + '</div>';
+  }
+  function sellProductHead(cat) {
+    var act = ACTIVITES.filter(function (a) { return a[0] === cat; })[0];
+    return '<div class="flex items-center gap-2"><span class="w-9 h-9 rounded-full bg-xamle-green text-white flex items-center justify-center shrink-0"><i data-lucide="' + (act ? act[1] : 'sprout') + '" class="w-5 h-5"></i></span><span class="text-[15px] font-extrabold">' + esc(cat) + '</span></div>';
+  }
   function renderSell() {
-    var s2 = appState.simpleSell, act = ACTIVITES.filter(function (a) { return a[0] === s2.cat; })[0];
+    var s2 = sellState(), act = ACTIVITES.filter(function (a) { return a[0] === s2.cats[0]; })[0];
     var head = '<div class="flex items-center gap-2"><button type="button" onclick="sellMove(-1)" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Marché</h1>' + audioToggle() + '</div>';
     if (s2.step === 5) {
       $('main-content').innerHTML = '<div class="space-y-4">' + head +
         '<div class="p-5 rounded-3xl bg-xamle-green text-white text-center space-y-2"><span class="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center"><i data-lucide="party-popper" class="w-8 h-8"></i></span>' +
-        '<p class="text-[19px] font-extrabold">Offre publiée !</p><p class="text-[13.5px] opacity-90">Les acheteurs peuvent la voir.</p>' +
+        '<p class="text-[19px] font-extrabold">' + ((s2.published || 1) > 1 ? s2.published + ' offres publiées !' : 'Offre publiée !') + '</p><p class="text-[13.5px] opacity-90">Les acheteurs et les autres vendeurs peuvent la voir dans le Marché.</p>' +
         '<div class="flex justify-center">' + sayBtn('v-publie') + '</div></div>' +
         '<button type="button" onclick="showMyOffers()" class="btn-primary w-full gap-2"><i data-lucide="shopping-basket" class="w-5 h-5"></i>Voir mes offres</button>' +
-        '<button type="button" onclick="sellDone()" class="btn-outline w-full gap-2"><i data-lucide="house" class="w-5 h-5"></i>Retour à l\'accueil</button></div>';
+        '<button type="button" onclick="' + (isSimple() ? 'openMarket()' : 'sellDone()') + '" class="btn-outline w-full gap-2"><i data-lucide="store" class="w-5 h-5"></i>Retour au marché</button></div>';
       return;
     }
     var body = '';
     if (s2.step === 1) body = '<div class="card space-y-3">' + qTitle('shopping-basket', 'Que voulez-vous vendre ?', 'v-produit') +
+      '<p class="text-[12.5px] text-slate-600 -mt-1">Vous pouvez choisir plusieurs produits.</p>' +
       '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
-        var on = a[0] === s2.cat;
-        return '<button type="button" aria-pressed="' + on + '" onclick="sellSet(\'cat\',\'' + a[0].replace(/'/g, "\\'") + '\')" class="flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+        var on = s2.cats.indexOf(a[0]) >= 0;
+        return '<button type="button" aria-pressed="' + on + '" onclick="sellToggle(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+          (on ? '<span class="absolute top-1 right-1 w-6 h-6 rounded-full bg-xamle-green text-white flex items-center justify-center"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
           '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
           '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
-      }).join('') + '</div></div>' +
+      }).join('') + '</div>' +
+      (s2.cats.length ? '<p class="text-[13px] font-bold text-xamle-green">' + s2.cats.length + ' produit' + (s2.cats.length > 1 ? 's' : '') + ' choisi' + (s2.cats.length > 1 ? 's' : '') + ' : ' + s2.cats.map(esc).join(', ') + '</p>' : '') + '</div>' +
       '<input type="file" id="sell-photo" accept="image/*" capture="environment" class="hidden" onchange="sellPhoto(this)">' +
       '<input type="file" id="sell-video" accept="video/*" capture="environment" class="hidden" onchange="sellVideoPick(this)">' +
-      (s2.cat ? mediaBlock(s2) : '');
-    else if (s2.step === 2) body = '<div class="card space-y-4">' + qTitle('scale', 'Quelle quantité ?', 'v-quantite') + bigStepper('qty', s2.qty, 'kilos', 10) +
-      '<div class="grid grid-cols-3 gap-2">' + [50, 100, 500].map(function (n) {
-        return '<button type="button" onclick="sellSet(\'qty\',' + n + ')" class="min-h-[44px] rounded-xl bg-xamle-bg border border-slate-200 font-bold">+' + n + '</button>';
-      }).join('') + '</div></div>';
-    else if (s2.step === 3) body = '<div class="card space-y-4">' + qTitle('coins', 'Votre prix pour 1 kilo', 'v-prix') + bigStepper('price', s2.price, 'FCFA le kilo', 25) +
-      '<div class="p-3 rounded-xl bg-xamle-bg text-center"><span class="block text-[12px] text-slate-600">Total pour ' + Number(s2.qty).toLocaleString('fr-FR') + ' kilos</span><span class="block text-[20px] font-extrabold tabular-nums">' + Number(s2.qty * s2.price).toLocaleString('fr-FR') + ' FCFA</span></div></div>';
-    else if (s2.step === 4) body = '<div class="card space-y-3">' + qTitle('clipboard-check', 'Votre offre', 'v-publier') +
+      (s2.cats.length ? mediaBlock(s2) : '');
+    else if (s2.step === 2) body = '<div class="card space-y-3">' + qTitle('scale', 'Quelle quantité ?', 'v-quantite') +
+      s2.cats.map(function (cat) {
+        var it = sellItem(s2, cat);
+        return '<div class="p-3 rounded-2xl bg-xamle-bg space-y-2">' + sellProductHead(cat) + smallStepper('qty', cat, it.qty, 'kilos', 10) +
+          '<div class="grid grid-cols-3 gap-2">' + [50, 100, 500].map(function (n) {
+            return '<button type="button" onclick="sellSet(\'qty\',' + n + ',\'' + cat.replace(/'/g, "\\'") + '\')" class="min-h-[38px] rounded-xl bg-white border border-slate-200 text-[13px] font-bold">+' + n + '</button>';
+          }).join('') + '</div></div>';
+      }).join('') + '</div>';
+    else if (s2.step === 3) body = '<div class="card space-y-3">' + qTitle('coins', 'Votre prix pour 1 kilo', 'v-prix') +
+      s2.cats.map(function (cat) {
+        var it = sellItem(s2, cat);
+        return '<div class="p-3 rounded-2xl bg-xamle-bg space-y-2">' + sellProductHead(cat) + smallStepper('price', cat, it.price, 'FCFA le kilo', 25) +
+          '<p class="text-center text-[12.5px] text-slate-600">Total : <b class="text-xamle-text">' + Number(it.qty * it.price).toLocaleString('fr-FR') + ' FCFA</b> pour ' + Number(it.qty).toLocaleString('fr-FR') + ' kilos</p></div>';
+      }).join('') + '</div>';
+    else if (s2.step === 4) body = '<div class="card space-y-3">' + qTitle('clipboard-check', s2.cats.length > 1 ? 'Vos offres' : 'Votre offre', 'v-publier') +
       mediaCarousel(s2.photo, sellVideo ? { url: sellVideo.url } : null, 'h-44') +
-      '<div class="grid grid-cols-2 gap-2">' + recapTile(act ? act[1] : 'sprout', 'Produit', s2.cat) + recapTile('map-pin', 'Lieu', P.region) +
-        recapTile('scale', 'Quantité', Number(s2.qty).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(s2.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div></div>';
+      s2.cats.map(function (cat) {
+        var it = sellItem(s2, cat), a = ACTIVITES.filter(function (x) { return x[0] === cat; })[0];
+        return '<div class="grid grid-cols-2 gap-2">' + recapTile(a ? a[1] : 'sprout', 'Produit', cat) + recapTile('map-pin', 'Lieu', P.region) +
+          recapTile('scale', 'Quantité', Number(it.qty).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(it.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>';
+      }).join('<hr class="border-slate-200">') +
+      '<p class="flex gap-2 items-start text-[12px] text-slate-600"><i data-lucide="eye" class="w-4 h-4 shrink-0 mt-0.5"></i>Votre nom, votre région, la photo et votre numéro (' + esc(P.phone || '—') + ') seront visibles des acheteurs et des autres vendeurs, pour qu\'ils puissent vous appeler.</p></div>';
     var nav = '<div class="grid grid-cols-2 gap-2.5">' +
       '<button type="button" onclick="sellMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' +
       (s2.step < 4 ? '<button type="button" onclick="sellMove(1)" class="btn-primary !min-h-[48px] gap-1.5">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
@@ -2083,14 +2231,16 @@
     $('main-content').scrollTop = 0; renderMyOffers(); afterRender();
   }
   function showMyOffers() { stopAudio(); appState.simpleSell = null; openSales(); }
-  function closeOffers() { stopAudio(); appState.simpleView = null; appState.confirmRemove = null; switchTab('accueil'); }
+  function closeOffers() { stopAudio(); appState.confirmRemove = null; if (isSimple()) return openMarket(); appState.simpleView = null; switchTab('accueil'); }
   function askRemoveOffer(id) { appState.confirmRemove = id; renderMyOffers(); afterRender(); }
   function removeOffer(id) {
+    var gone = (appState.publishedProducts || []).filter(function (x) { return x.id === id; })[0];
+    if (gone && gone.remote && window.XamleRemote && window.XamleRemote.removeOffer) window.XamleRemote.removeOffer(gone.remote.id, gone.remote.jeton).catch(function () {});
     appState.publishedProducts = (appState.publishedProducts || []).filter(function (x) { return x.id !== id; });
     productsData = productsData.filter(function (x) { return x.id !== id; });
     mediaDel(id);
     appState.confirmRemove = null; saveNow(); stopAudio();
-    if (!appState.publishedProducts.length) { appState.simpleView = null; switchTab('accueil'); }
+    if (!appState.publishedProducts.length) { if (isSimple()) openMarket(); else { appState.simpleView = null; switchTab('accueil'); } }
     else { renderMyOffers(); afterRender(); }
     showToast('Offre retirée.');
   }
@@ -2142,7 +2292,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    openSales: openSales, openMarket: openMarket, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
@@ -2157,7 +2307,11 @@
       var rg = r.guides.filter(function (x) { return x.id === g.id; })[0] || {};
       return { id: g.id, icon: g.icon, title: rg.title || g.title, sub: rg.sub || g.sub, why: rg.why || g.why, prepare: rg.prepare || g.prepare, cost: rg.cost || g.cost };
     });
-    if (r.products && r.products.length) productsData = (appState.publishedProducts || []).concat(r.products);
+    if (r.products && r.products.length) {
+      var mineIds = myRemoteIds();
+      productsData = (appState.publishedProducts || []).concat(r.products.filter(function (p) { return mineIds.indexOf(p.id) < 0; }));
+    }
+    syncPendingOffers();
     // On ne redessine pas sous une fenêtre ouverte ni pendant une saisie.
     var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (!$('modal-backdrop').classList.contains('hidden') || typing) return;
