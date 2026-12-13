@@ -13,7 +13,7 @@
   var COURT = ['Reçu', 'Vérification', 'Paiement', 'Dépôt', 'Terminé'];
   var PILL = ['bg-amber-100 text-amber-900', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-greenPale text-xamle-green'];
 
-  var lastSig = '', session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
+  var lastSig = null, session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -57,8 +57,11 @@
       if (opts.prefer) h.Prefer = opts.prefer;
       return fetch(URL_ + '/rest/v1/' + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
     }).then(function (r) {
-      if (r.status === 401) { logout(); throw new Error('Session expirée'); }
-      if (!r.ok) return r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
+      if (!r.ok) return r.text().then(function (t) {
+        if (/42501|permission denied/.test(t)) throw new Error('Droits manquants sur la table « dossiers » (relancer le script dossiers.sql).');
+        if (r.status === 401) { logout(); throw new Error('Session expirée'); }
+        throw new Error(t.slice(0, 200));
+      });
       return r.status === 204 ? null : r.json();
     });
   }
@@ -104,7 +107,11 @@
       if (!rows.length && session && !isConseillerChecked) checkConseiller();
       render(fresh);
       $('cs-refresh').textContent = 'Mis à jour ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }).catch(function (e) { $('cs-refresh').textContent = 'Hors ligne'; console.warn(e.message); });
+    }).catch(function (e) {
+      $('cs-refresh').textContent = navigator.onLine ? 'Erreur' : 'Hors ligne';
+      if (navigator.onLine && !dossiers.length) $('cs-list').innerHTML = '<p class="p-5 text-sm text-red-700">' + esc(e.message) + '</p>';
+      console.warn(e.message);
+    });
   }
   var isConseillerChecked = false, notConseiller = false;
   function checkConseiller() {

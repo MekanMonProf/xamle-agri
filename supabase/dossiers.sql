@@ -42,6 +42,11 @@ create table if not exists public.conseillers (
   nom   text
 );
 
+-- Ce projet ne donne pas de droits par défaut : on les accorde aux seuls conseillers connectés
+-- (les règles ci-dessous limitent ensuite aux comptes listés dans public.conseillers).
+revoke all on public.dossiers from anon;
+grant select, update, delete on public.dossiers to authenticated;
+
 alter table public.dossiers    enable row level security;
 alter table public.conseillers enable row level security;  -- aucune règle : invisible depuis l'application
 
