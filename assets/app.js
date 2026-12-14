@@ -733,16 +733,24 @@
     return '<div class="p-2.5 rounded-xl border ' + (img ? 'border-xamle-green bg-xamle-greenPale' : 'border-dashed border-slate-300 bg-xamle-bg') + ' flex items-center gap-3">' +
       (img ? '<img src="' + img + '" alt="" class="w-16 h-12 object-cover rounded-lg shrink-0">' : '<span class="w-16 h-12 rounded-lg bg-white flex items-center justify-center shrink-0"><i data-lucide="camera" class="w-5 h-5 text-slate-500"></i></span>') +
       '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + esc(label) + '</span><span class="block text-[11.5px] ' + (img ? 'text-xamle-green font-semibold' : 'text-slate-500') + '">' + (img ? 'Photo ajoutée ✓' : 'Prenez une photo lisible') + '</span></span>' +
-      '<label class="shrink-0 px-3 py-2 rounded-lg ' + (img ? 'bg-white text-xamle-green border border-xamle-green' : 'bg-xamle-green text-white') + ' text-[12.5px] font-bold cursor-pointer">' + (img ? 'Refaire' : 'Photo') +
+      '<label class="shrink-0 px-3 py-2 rounded-lg ' + (img ? 'bg-white text-xamle-green border border-xamle-green' : 'bg-xamle-green text-white') + (key === nextPieceKey(d) ? ' cta-pulse' : '') + ' text-[12.5px] font-bold cursor-pointer">' + (img ? 'Refaire' : 'Photo') +
         '<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="dossierPhoto(this, \'' + key + '\')"></label></div>';
   }
 
   // CNI : recto et verso pour chaque membre (« cni-0 » des anciens dossiers compte comme recto)
   function cniPhoto(d, i, side) { return d.pieces['cni-' + i + '-' + side] || (side === 'recto' ? d.pieces['cni-' + i] : null); }
   function cniDone(d, i) { return !!(cniPhoto(d, i, 'recto') && cniPhoto(d, i, 'verso')); }
+  // La prochaine photo à prendre (recto, verso de chaque membre, puis le certificat) clignote, comme le bouton vert
+  function nextPieceKey(d) {
+    for (var i = 0; i < d.membres.length; i++) {
+      if (!cniPhoto(d, i, 'recto')) return 'cni-' + i + '-recto';
+      if (!cniPhoto(d, i, 'verso')) return 'cni-' + i + '-verso';
+    }
+    return d.pieces.autre ? null : 'autre';
+  }
   function cniSide(d, i, side) {
     var img = cniPhoto(d, i, side), key = 'cni-' + i + '-' + side, recto = side === 'recto';
-    return '<label class="relative block rounded-xl border-2 overflow-hidden cursor-pointer ' + (img ? 'border-xamle-green' : 'border-dashed border-slate-300 bg-xamle-bg') + '">' +
+    return '<label class="relative block rounded-xl border-2 overflow-hidden cursor-pointer ' + (img ? 'border-xamle-green' : 'border-dashed border-slate-300 bg-xamle-bg') + (key === nextPieceKey(d) ? ' cta-pulse' : '') + '">' +
       (img ? '<img src="' + img + '" alt="CNI ' + side + '" class="w-full h-24 object-cover">'
            : '<span class="h-24 flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="' + (recto ? 'id-card' : 'credit-card') + '" class="w-8 h-8"></i><span class="inline-flex items-center gap-1 text-[11.5px] font-bold"><i data-lucide="camera" class="w-3.5 h-3.5"></i>Photo</span></span>') +
       '<span class="absolute left-1.5 top-1.5 px-2 py-0.5 rounded-md text-[11px] font-extrabold ' + (img ? 'bg-xamle-green text-white' : 'bg-white text-slate-700 border border-slate-200') + '">' + (img ? '✓ ' : '') + (recto ? 'Recto' : 'Verso') + '</span>' +
@@ -1162,6 +1170,8 @@
         dossier().pieces[key] = c.toDataURL('image/jpeg', 0.6);
         renderDossier(); afterRender(); saveNow();
         showToast('Photo ajoutée.');
+        // Amener à l'écran ce qui clignote : la photo suivante, ou le bouton vert Suivant
+        setTimeout(function () { var el = document.querySelector('#main-content .cta-pulse'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
         checkCues(true);
       };
       img.onerror = function () { showToast('Cette image ne peut pas être lue. Réessayez.'); };
