@@ -416,6 +416,16 @@
   var ACTIVITES = [['Maraîchage', 'carrot'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
     ['Pisciculture', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
 
+  // Plusieurs activités possibles : d.activites (liste) et d.activite (texte « A, B » pour les écrans et documents)
+  function activitesOf(d) { return d.activites || (d.activite ? String(d.activite).split(', ').filter(Boolean) : []); }
+  function firstActivite(d) { return activitesOf(d)[0] || ''; }
+  function toggleActivite(name) {
+    var d = dossier(), list = activitesOf(d).slice(), i = list.indexOf(name);
+    if (i >= 0) list.splice(i, 1); else list.push(name);
+    d.activites = list; d.activite = list.join(', ');
+    renderDossier(); afterRender(); saveNow();
+    if (i < 0 && vocalMode() && !d.envoyeLe) speakSeq([actAudioId(name)]);
+  }
   function actAudioId(name) {
     return 'act-' + String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0];
   }
@@ -672,9 +682,11 @@
         choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association', people(3, d.membresCat === 'PETIT')) +
         choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs', people(5, d.membresCat === 'GRAND')) + '</div>' +
       '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'q-activite') +
+        '<p class="text-[12.5px] text-slate-600 -mt-1">Vous pouvez en choisir plusieurs.</p>' +
         '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
-          var on = a[0] === d.activite;
-          return '<div class="relative"><button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'activite\',\'' + a[0].replace(/'/g, "\\'") + '\', true)" class="w-full h-full flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+          var on = activitesOf(d).indexOf(a[0]) >= 0;
+          return '<div class="relative"><button type="button" aria-pressed="' + on + '" onclick="toggleActivite(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative w-full h-full flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+            (on ? '<span class="absolute top-1 left-1 w-6 h-6 rounded-full bg-xamle-green text-white flex items-center justify-center"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
             '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
             '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>' +
             '<span class="absolute -top-1.5 -right-1.5">' + miniSayBtn(actAudioId(a[0])) + '</span></div>';
@@ -748,7 +760,7 @@
   function dossierStep4(d) {
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var nbPhotos = d.membres.filter(function (_, i) { return cniDone(d, i); }).length;
-    var act = ACTIVITES.filter(function (a) { return a[0] === d.activite; })[0];
+    var act = ACTIVITES.filter(function (a) { return a[0] === firstActivite(d); })[0];
     return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'q-recap') +
         '<div class="grid grid-cols-2 gap-2">' +
           recapTile(d.membresCat === 'SEUL' ? 'user-round' : 'users', 'Statut', st.nom.split(' (')[0]) + recapTile('tag', 'Nom', d.nom || '—') +
@@ -896,7 +908,7 @@
       statuts: '<h3 class="text-center font-extrabold text-[15px]">STATUTS DU ' + (d.membresCat === 'GRAND' ? 'LA COOPÉRATIVE' : 'GIE') + '<br>« ' + name + ' »</h3>' +
         art(1, 'Forme', 'Il est constitué entre les soussignés un ' + esc(st.nom) + '.') +
         art(2, 'Dénomination', name + '.') +
-        art(3, 'Objet', 'Production, transformation et commercialisation dans la filière ' + esc(d.activite) + '.') +
+        art(3, 'Objet', 'Production, transformation et commercialisation dans ' + (activitesOf(d).length > 1 ? 'les filières ' : 'la filière ') + esc(d.activite) + '.') +
         art(4, 'Siège', lieu + '.') +
         art(5, 'Membres', members) +
         art(6, 'Durée, apports, administration', '[Clauses à compléter selon le modèle validé par un juriste]') +
@@ -985,7 +997,7 @@
   }
   function fillDemoProfile() {
     var d = dossier();
-    d.membresCat = 'SEUL'; d.activite = ACTIVITES[0][0];
+    d.membresCat = 'SEUL'; d.activite = ACTIVITES[0][0]; d.activites = [ACTIVITES[0][0]];
     d.nom = 'Les Jardins d\'Awa'; d.commune = 'Thiès'; d.adresse = 'Quartier Médina Fall';
     d.membres = [{ nom: 'Awa Ndiaye', tel: '77 000 12 34' }];
     d.telPaiement = '77 000 12 34'; d.paiement = 'WAVE';
@@ -1764,7 +1776,7 @@
     var dr = appState.aideDraft, o = dr && oppData.filter(function (x) { return x.id === dr.oppId; })[0];
     if (!o) { appState.simpleView = 'aide'; return renderAide(); }
     var d = appState.dossier || {}, n = isFormalized() ? dossierNumbers(d) : null;
-    var act = ACTIVITES.filter(function (a) { return a[0] === (d.activite || (P.filieres || [])[0]); })[0];
+    var act = ACTIVITES.filter(function (a) { return a[0] === (firstActivite(d) || (P.filieres || [])[0]); })[0];
     $('main-content').innerHTML = '<div class="space-y-3.5">' +
       '<div class="flex items-center gap-2"><button type="button" onclick="openSimpleView(\'aide\')" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button><h1 class="flex-1 text-[17px] font-extrabold">Ma demande</h1>' + audioToggle() + '</div>' +
       '<div class="p-3 rounded-2xl bg-white border-2 border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="' + oppIcon(o) + '" class="w-6 h-6"></i></span>' +
@@ -2292,7 +2304,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    openSales: openSales, openMarket: openMarket, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
