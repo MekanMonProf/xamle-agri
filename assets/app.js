@@ -455,6 +455,8 @@
     'q-autre': 'Prenez en photo le certificat de résidence. Il est obligatoire. Vous pouvez le demander à la mairie ou au chef de village.',
     'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
     'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
+    'cue-suivant': 'Quand c\'est fait, touchez le bouton vert « Suivant », en bas de l\'écran, pour passer à l\'étape suivante.',
+    'cue-envoyer': 'Quand c\'est fait, touchez le bouton vert « Envoyer », en bas de l\'écran, pour envoyer votre dossier.',
     'st-SEUL': 'Je travaille seul.',
     'st-PETIT': 'Nous sommes 2 à 10.',
     'st-GRAND': 'Plus de 10 membres.',
@@ -531,7 +533,10 @@
     }
   }
   // Lire plusieurs phrases à la suite (ex. : la réponse choisie, puis la question suivante)
-  function speakSeq(ids) { stopAudio(); speak(ids[0]); audioQueue = ids.slice(1); }
+  // Règle : la dernière question d'une étape dit toujours quel bouton vert toucher
+  var CUE_AFTER = { 'q-vous': 'cue-suivant', 'q-membres': 'cue-suivant', 'q-autre': 'cue-suivant', 'q-accord': 'cue-envoyer',
+    'v-produit': 'cue-suivant', 'v-quantite': 'cue-suivant', 'v-prix': 'cue-suivant' };
+  function speakSeq(ids) { stopAudio(); speak(ids[0]); audioQueue = audioQueue.concat(ids.slice(1)); }
   function vocalMode() { return isSimple() && appState.formMode !== 'ECRIT'; }
   function stopAudio() {
     audioQueue = [];
@@ -594,6 +599,7 @@
     }
     stopAudio();
     playing = { id: id, audio: null, paused: false };
+    if (CUE_AFTER[id]) audioQueue = [CUE_AFTER[id]];
     paintSayButtons();
     if (audioLang() !== 'WO') return ttsFr(id, text);
     var a = new Audio('assets/audio/wo/' + id + '.mp3'), fellBack = false;
@@ -1073,8 +1079,33 @@
       else while (d.membres.length < 2) d.membres.push({ nom: '', tel: '' });
     }
     if (rerender) { renderDossier(); afterRender(); } else saveState();
+    if (/^(nom|commune|adresse|autorisation|consentDonnees|telPaiement)$/.test(field)) checkCues(rerender);
   }
-  function dossierMember(i, field, value) { dossier().membres[i][field] = value; saveState(); }
+  function dossierMember(i, field, value) { dossier().membres[i][field] = value; saveState(); checkCues(); }
+  // Mode vocal : dès que les champs d'une partie sont remplis, l'audio suivant se lance tout seul
+  var cueTimer = null, cueDone = {};
+  function infosFilled(d) { return !!(d.nom.trim() && String(d.commune || '').trim() && String(d.adresse || '').trim()); }
+  function membersFilled(d) {
+    var st = STATUTS[d.membresCat] || STATUTS.SEUL;
+    return d.membres.length >= st.min && d.membres.every(function (m) { return m.nom.trim() && m.tel.trim(); });
+  }
+  function piecesFilled(d) {
+    return !!d.pieces.autre && d.membres.every(function (_, i) { return cniPhoto(d, i, 'recto') && cniPhoto(d, i, 'verso'); });
+  }
+  function checkCues(now) {
+    clearTimeout(cueTimer);
+    cueTimer = setTimeout(function () {
+      var d = appState.dossier;
+      if (!d || d.envoyeLe || !vocalMode()) return;
+      var fire = function (k, ids) { if (cueDone[k]) return false; cueDone[k] = true; speakSeq(ids); return true; };
+      if (d.step === 2 && infosFilled(d)) {
+        // La partie « Vous » (ou « Membres ») est lue, puis la consigne du bouton vert Suivant
+        if (fire('infos', [d.membresCat === 'SEUL' ? 'q-vous' : 'q-membres'])) { if (membersFilled(d)) cueDone.vous = true; }
+        else if (membersFilled(d)) fire('vous', ['cue-suivant']);
+      } else if (d.step === 3 && piecesFilled(d)) fire('pieces', ['cue-suivant']);
+      else if (d.step === 4 && d.autorisation && d.consentDonnees && String(d.telPaiement || '').trim()) fire('accord', ['cue-envoyer']);
+    }, now ? 300 : 1500);
+  }
   function dossierAddMember() { dossier().membres.push({ nom: '', tel: '' }); renderDossier(); afterRender(); }
   function dossierRemoveMember(i) {
     var d = dossier();
@@ -1106,6 +1137,7 @@
         dossier().pieces[key] = c.toDataURL('image/jpeg', 0.6);
         renderDossier(); afterRender(); saveNow();
         showToast('Photo ajoutée.');
+        checkCues(true);
       };
       img.onerror = function () { showToast('Cette image ne peut pas être lue. Réessayez.'); };
       img.src = reader.result;
@@ -1135,6 +1167,11 @@
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender(); saveNow();
     autoSpeak();
+    // Étape déjà remplie (ex. profil démo) : après la question, la consigne du bouton vert
+    if (vocalMode() && playing) {
+      var done = d.step === 2 ? infosFilled(d) && membersFilled(d) : d.step === 3 ? piecesFilled(d) : false;
+      if (done && audioQueue.indexOf('cue-suivant') < 0) { audioQueue.push('cue-suivant'); if (d.step === 2) cueDone.infos = cueDone.vous = true; else cueDone.pieces = true; }
+    }
   }
 
   function dossierSubmit() {
@@ -1863,7 +1900,7 @@
     var f = (P.filieres || [])[0];
     if (sellVideo) { URL.revokeObjectURL(sellVideo.url); sellVideo = null; }
     appState.simpleSell = { step: 1, cats: [], items: {}, photo: null };
-    renderSell(); afterRender();
+    renderSell(); afterRender(); autoSpeak();
   }
   // Ancien format (un seul produit) → plusieurs produits
   function sellState() {
@@ -2061,6 +2098,7 @@
     sellState();
     if (dir > 0 && s2.step === 1 && !s2.cats.length) return showToast('Touchez l\'image d\'au moins un produit.');
     stopAudio(); s2.step += dir; $('main-content').scrollTop = 0; renderSell(); afterRender();
+    if (s2.step <= 4) autoSpeak();   // version simple : la question est lue, puis le bouton vert à toucher
   }
   function sellPublish() {
     var s2 = sellState(); if (!s2 || !s2.cats.length) return;
