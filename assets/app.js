@@ -741,6 +741,9 @@
   function cniPhoto(d, i, side) { return d.pieces['cni-' + i + '-' + side] || (side === 'recto' ? d.pieces['cni-' + i] : null); }
   function cniDone(d, i) { return !!(cniPhoto(d, i, 'recto') && cniPhoto(d, i, 'verso')); }
   // La prochaine photo à prendre (recto, verso de chaque membre, puis le certificat) clignote, comme le bouton vert
+  function scrollToPulse() {
+    setTimeout(function () { var el = document.querySelector('#main-content .cta-pulse'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
+  }
   function nextPieceKey(d) {
     for (var i = 0; i < d.membres.length; i++) {
       if (!cniPhoto(d, i, 'recto')) return 'cni-' + i + '-recto';
@@ -789,10 +792,10 @@
           ['WAVE', 'ORANGE_MONEY'].map(function (pid) {
             var on = d.paiement === pid;
             var wave = pid === 'WAVE';
-            return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+            return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + (!d.paiement ? ' cta-pulse' : '') + '">' +
               '<span class="w-12 h-12 rounded-full flex items-center justify-center text-white ' + (wave ? 'bg-[#1DC8F2]' : 'bg-[#FF7900]') + '"><i data-lucide="' + (wave ? 'waves' : 'smartphone') + '" class="w-6 h-6"></i></span>' + (wave ? 'Wave' : 'Orange Money') + '</button>';
           }).join('') + '</div>' +
-        iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>';
+        iconField('phone', 'Numéro pour le paiement', '<input class="field-sm' + (d.paiement && !String(d.telPaiement || '').trim() ? ' cta-pulse' : '') + '" data-pay type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>';
     parts[3] = '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'q-accord') +
         consentBox('autorisation', d.autorisation, 'file-signature', '<b>Mandat.</b> Je donne mandat à XAMLE AGRI pour accomplir en mon nom' + (d.membresCat !== 'SEUL' ? ' et au nom des membres qui m\'ont désigné(e)' : '') + ' les démarches de formalisation (statuts, RCCM, NINEA) auprès des administrations compétentes. Je certifie que les informations et documents fournis sont exacts' + (d.membresCat !== 'SEUL' ? ' et que chaque membre a donné son accord' : '') + '.') +
         consentBox('consentDonnees', d.consentDonnees, 'shield-check', '<b>Données personnelles.</b> J\'accepte que XAMLE AGRI traite mes données (identité, téléphone, adresse, photos des pièces) uniquement pour ces démarches et les transmette aux seules administrations concernées, conformément à la loi n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel.') +
@@ -809,8 +812,10 @@
   // Case d'accord (grande, avec icône)
   var CONSENT_AUDIO = { autorisation: 'acc-mandat', consentDonnees: 'acc-donnees' };
   function consentBox(field, on, icon, html, setter) {
-    var aid = CONSENT_AUDIO[field];
-    return '<div class="flex gap-2 items-start p-2.5 rounded-xl ' + (on ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + '"><label class="flex-1 flex gap-3 items-start cursor-pointer">' +
+    var aid = CONSENT_AUDIO[field], d = appState.dossier;
+    // La prochaine case à cocher clignote (le mandat d'abord, puis les données)
+    var next = aid && d && !on && (field === 'autorisation' || d.autorisation);
+    return '<div class="flex gap-2 items-start p-2.5 rounded-xl ' + (on ? 'bg-xamle-greenPale' : 'bg-xamle-bg') + (next ? ' cta-pulse' : '') + '"><label class="flex-1 flex gap-3 items-start cursor-pointer">' +
       '<input type="checkbox" class="mt-0.5 w-7 h-7 accent-[#2F6F6E] shrink-0" ' + (on ? 'checked' : '') + ' onchange="' + (setter || 'dossierSet') + '(\'' + field + '\', this.checked, true)">' +
       '<span class="flex gap-2 items-start text-[12.5px] leading-snug"><i data-lucide="' + icon + '" class="w-5 h-5 text-xamle-green shrink-0 mt-0.5"></i><span>' + html + '</span></span></label>' +
       (aid ? miniSayBtn(aid) : '') + '</div>';
@@ -1098,6 +1103,7 @@
     }
     if (rerender) { renderDossier(); afterRender(); } else saveState();
     if (/^(nom|commune|adresse|autorisation|consentDonnees|telPaiement|paiement)$/.test(field)) checkCues(rerender);
+    if (rerender && /^(autorisation|consentDonnees|paiement)$/.test(field)) scrollToPulse();
   }
   function dossierMember(i, field, value) { dossier().membres[i][field] = value; saveState(); checkCues(); }
   // Mode vocal : dès que les champs d'une partie sont remplis, l'audio suivant se lance tout seul
@@ -1122,6 +1128,8 @@
   function updatePulse() {
     var b = document.querySelector('#main-content [data-next]'), d = appState.dossier;
     if (b && d) b.classList.toggle('cta-pulse', stepComplete(d));
+    var t = document.querySelector('#main-content [data-pay]');
+    if (t && d) t.classList.toggle('cta-pulse', !!d.paiement && !String(d.telPaiement || '').trim());
   }
   function checkCues(now) {
     updatePulse();
@@ -1171,7 +1179,7 @@
         renderDossier(); afterRender(); saveNow();
         showToast('Photo ajoutée.');
         // Amener à l'écran ce qui clignote : la photo suivante, ou le bouton vert Suivant
-        setTimeout(function () { var el = document.querySelector('#main-content .cta-pulse'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
+        scrollToPulse();
         checkCues(true);
       };
       img.onerror = function () { showToast('Cette image ne peut pas être lue. Réessayez.'); };
