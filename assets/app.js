@@ -599,7 +599,8 @@
     }
     stopAudio();
     playing = { id: id, audio: null, paused: false };
-    if (CUE_AFTER[id]) audioQueue = [CUE_AFTER[id]];
+    var cue = CUE_AFTER[id] || (isSimple() && (id === 'q-recap' || id === 'q-paiement') ? 'cue-suivant' : null);
+    if (cue) audioQueue = [cue];
     paintSayButtons();
     if (audioLang() !== 'WO') return ttsFr(id, text);
     var a = new Audio('assets/audio/wo/' + id + '.mp3'), fellBack = false;
@@ -677,7 +678,7 @@
   function dossierNav(d) {
     return '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
       (d.step > 1 ? '<button type="button" onclick="dossierMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' : '<span></span>') +
-      (d.step < 4 ? '<button type="button" data-next onclick="dossierMove(1)" class="btn-primary !min-h-[48px] gap-1.5' + (stepComplete(d) ? ' cta-pulse' : '') + '">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
+      (d.step < 4 || splitEnvoi() && sub4(d) < 3 ? '<button type="button" data-next onclick="dossierMove(1)" class="btn-primary !min-h-[48px] gap-1.5' + (stepComplete(d) ? ' cta-pulse' : '') + '">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
                   : '<button type="button" data-next onclick="dossierSubmit()" class="btn-primary !min-h-[48px] gap-1.5' + (stepComplete(d) ? ' cta-pulse' : '') + '"><i data-lucide="send" class="w-5 h-5"></i>Envoyer</button>') + '</div>';
   }
 
@@ -767,13 +768,14 @@
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     var nbPhotos = d.membres.filter(function (_, i) { return cniDone(d, i); }).length;
     var act = ACTIVITES.filter(function (a) { return a[0] === firstActivite(d); })[0];
-    return '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'q-recap') +
+    var parts = [];
+    parts[1] = '<div class="card space-y-2.5 text-[13px]">' + qTitle('clipboard-check', 'Récapitulatif', 'q-recap') +
         '<div class="grid grid-cols-2 gap-2">' +
           recapTile(d.membresCat === 'SEUL' ? 'user-round' : 'users', 'Statut', st.nom.split(' (')[0]) + recapTile('tag', 'Nom', d.nom || '—') +
           recapTile(act ? act[1] : 'sprout', 'Activité', d.activite) + recapTile('map-pin', 'Lieu', d.commune) +
           recapTile('users', 'Membres', String(d.membres.length)) + recapTile('id-card', 'CNI recto/verso', nbPhotos + ' sur ' + d.membres.length, nbPhotos < d.membres.length) +
-        '</div></div>' +
-      '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'q-paiement') +
+        '</div></div>';
+    parts[2] = '<div class="card space-y-2.5">' + qTitle('wallet', 'Paiement des frais', 'q-paiement') +
         '<p class="text-[12.5px] text-slate-600">Rien à payer maintenant : après vérification de votre dossier, le conseiller vous envoie la demande de paiement.</p>' +
         '<div class="grid grid-cols-2 gap-2">' +
           ['WAVE', 'ORANGE_MONEY'].map(function (pid) {
@@ -782,12 +784,20 @@
             return '<button type="button" aria-pressed="' + on + '" onclick="dossierSet(\'paiement\',\'' + pid + '\', true)" class="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border-2 text-[13px] font-bold ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
               '<span class="w-12 h-12 rounded-full flex items-center justify-center text-white ' + (wave ? 'bg-[#1DC8F2]' : 'bg-[#FF7900]') + '"><i data-lucide="' + (wave ? 'waves' : 'smartphone') + '" class="w-6 h-6"></i></span>' + (wave ? 'Wave' : 'Orange Money') + '</button>';
           }).join('') + '</div>' +
-        iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'q-accord') +
+        iconField('phone', 'Numéro pour le paiement', '<input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.telPaiement) + '" oninput="dossierSet(\'telPaiement\', this.value)">') + '</div>';
+    parts[3] = '<div class="card space-y-2.5">' + qTitle('signature', 'Votre accord', 'q-accord') +
         consentBox('autorisation', d.autorisation, 'file-signature', '<b>Mandat.</b> Je donne mandat à XAMLE AGRI pour accomplir en mon nom' + (d.membresCat !== 'SEUL' ? ' et au nom des membres qui m\'ont désigné(e)' : '') + ' les démarches de formalisation (statuts, RCCM, NINEA) auprès des administrations compétentes. Je certifie que les informations et documents fournis sont exacts' + (d.membresCat !== 'SEUL' ? ' et que chaque membre a donné son accord' : '') + '.') +
         consentBox('consentDonnees', d.consentDonnees, 'shield-check', '<b>Données personnelles.</b> J\'accepte que XAMLE AGRI traite mes données (identité, téléphone, adresse, photos des pièces) uniquement pour ces démarches et les transmette aux seules administrations concernées, conformément à la loi n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel.') +
         dataRightsDetails() + '</div>';
+    // Version simple : une partie par écran (vérifier → payer → accord), avec trois points sous « Envoi »
+    if (!splitEnvoi()) return parts[1] + parts[2] + parts[3];
+    var sub = sub4(d);
+    return '<div class="flex items-center justify-center gap-2 -mt-1" aria-label="Partie ' + sub + ' sur 3">' + [1, 2, 3].map(function (n) {
+        return '<span class="h-2.5 rounded-full transition-all ' + (n === sub ? 'w-7 bg-xamle-green' : n < sub ? 'w-2.5 bg-xamle-green' : 'w-2.5 bg-slate-300') + '"></span>';
+      }).join('') + '</div>' + parts[sub];
   }
+  function splitEnvoi() { return isSimple(); }
+  function sub4(d) { return Math.min(3, Math.max(1, d.sub4 || 1)); }
   // Case d'accord (grande, avec icône)
   var CONSENT_AUDIO = { autorisation: 'acc-mandat', consentDonnees: 'acc-donnees' };
   function consentBox(field, on, icon, html, setter) {
@@ -1079,7 +1089,7 @@
       else while (d.membres.length < 2) d.membres.push({ nom: '', tel: '' });
     }
     if (rerender) { renderDossier(); afterRender(); } else saveState();
-    if (/^(nom|commune|adresse|autorisation|consentDonnees|telPaiement)$/.test(field)) checkCues(rerender);
+    if (/^(nom|commune|adresse|autorisation|consentDonnees|telPaiement|paiement)$/.test(field)) checkCues(rerender);
   }
   function dossierMember(i, field, value) { dossier().membres[i][field] = value; saveState(); checkCues(); }
   // Mode vocal : dès que les champs d'une partie sont remplis, l'audio suivant se lance tout seul
@@ -1097,6 +1107,8 @@
     if (d.step === 1) return !!d.membresCat && activitesOf(d).length > 0;
     if (d.step === 2) return infosFilled(d) && membersFilled(d);
     if (d.step === 3) return piecesFilled(d);
+    if (splitEnvoi() && sub4(d) === 1) return true;
+    if (splitEnvoi() && sub4(d) === 2) return !!(d.paiement && String(d.telPaiement || '').trim());
     return !!(d.autorisation && d.consentDonnees && String(d.telPaiement || '').trim());
   }
   function updatePulse() {
@@ -1115,6 +1127,7 @@
         if (fire('infos', [d.membresCat === 'SEUL' ? 'q-vous' : 'q-membres'])) { if (membersFilled(d)) cueDone.vous = true; }
         else if (membersFilled(d)) fire('vous', ['cue-suivant']);
       } else if (d.step === 3 && piecesFilled(d)) fire('pieces', ['cue-suivant']);
+      else if (d.step === 4 && splitEnvoi() && sub4(d) === 2) { if (stepComplete(d)) fire('paie', ['cue-suivant']); }
       else if (d.step === 4 && d.autorisation && d.consentDonnees && String(d.telPaiement || '').trim()) fire('accord', ['cue-envoyer']);
     }, now ? 300 : 1500);
   }
@@ -1159,6 +1172,14 @@
 
   function dossierMove(delta) {
     var d = dossier();
+    // Étape « Envoi » en trois écrans (version simple)
+    if (d.step === 4 && splitEnvoi() && (delta > 0 ? sub4(d) < 3 : sub4(d) > 1)) {
+      if (delta > 0 && sub4(d) === 2 && (!d.paiement || !String(d.telPaiement || '').trim())) return showToast('Choisissez Wave ou Orange Money et indiquez le numéro.');
+      d.sub4 = sub4(d) + delta;
+      $('main-content').scrollTop = 0; renderDossier(); afterRender(); saveNow(); autoSpeak();
+      return;
+    }
+    if (delta > 0 && d.step === 3) d.sub4 = 1;
     if (delta > 0) {
       if (d.step === 1 && !d.membresCat) return showToast('Choisissez le nombre de personnes.');
       if (d.step === 2) {
