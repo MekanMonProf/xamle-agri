@@ -13,7 +13,7 @@
   var COURT = ['Reçu', 'Vérification', 'Paiement', 'Dépôt', 'Terminé'];
   var PILL = ['bg-amber-100 text-amber-900', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-greenPale text-xamle-green'];
 
-  var lastSig = null, session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
+  var justMoved = null, lastSig = null, session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -164,6 +164,28 @@
     icons();
   }
 
+  // ---------- Prévenir le producteur sur WhatsApp (le conseiller ajoute son message vocal en wolof) ----------
+  var MSG_STATUT = [
+    'Votre dossier est bien reçu. Un conseiller XAMLE AGRI est en train de le vérifier.',
+    'Votre dossier est vérifié. Vous allez recevoir la demande de paiement des frais par Wave ou Orange Money.',
+    'Paiement reçu. Nous déposons votre dossier auprès de l\'autorité judiciaire, au greffe du tribunal.',
+    'Vos documents sont en cours de préparation. Nous vous prévenons dès qu\'ils sont prêts.',
+    'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application XAMLE AGRI.'
+  ];
+  function waNumber(t) {
+    var n = String(t || '').replace(/[^0-9]/g, '');
+    if (n.length === 9) n = '221' + n;
+    return n.length >= 11 ? n : '';
+  }
+  function producerPhone(d) { return (d.membres && d.membres[0] && d.membres[0].tel) || d.tel_paiement || ''; }
+  function waLink(d) {
+    var n = waNumber(producerPhone(d)); if (!n) return '';
+    var nom = (d.membres && d.membres[0] && d.membres[0].nom) || '';
+    var txt = 'Bonjour' + (nom ? ' ' + nom : '') + ', ici XAMLE AGRI.\n\nDossier n° ' + d.numero + ' (' + d.nom_activite + ') : ' + MSG_STATUT[d.statut - 1] +
+      (d.note_conseiller ? '\n\n' + d.note_conseiller : '') + '\n\nVotre conseiller XAMLE AGRI';
+    return 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt);
+  }
+
   function photo(src, label) {
     return '<figure class="space-y-1"><img src="' + src + '" alt="' + esc(label) + '" class="cs-photo w-full h-28 object-cover rounded-xl border border-slate-200" data-zoom="1">' +
       '<figcaption class="text-[11px] font-semibold text-slate-500">' + esc(label) + '</figcaption></figure>';
@@ -205,6 +227,14 @@
         '</div>' +
         '<p class="text-[11.5px] text-slate-500">Le téléphone du producteur se met à jour tout seul en quelques secondes.</p>' +
       '</div>' +
+      // Prévenir sur WhatsApp
+      '<div class="mt-3 p-4 rounded-2xl border-2 ' + (justMoved === d.id ? 'border-[#25D366] bg-[#25D366]/10' : 'border-slate-200') + ' flex flex-wrap items-center gap-3">' +
+        '<span class="flex-1 min-w-[220px]"><span class="block font-extrabold">Prévenir le producteur sur WhatsApp</span>' +
+        '<span class="block text-xs text-slate-600">Ouvre WhatsApp avec le message de l\'étape « ' + esc(COURT[d.statut - 1]) + ' ». Ajoutez un message vocal en wolof avant d\'envoyer.</span></span>' +
+        (waLink(d) ? '<a href="' + waLink(d) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-[#25D366] text-white text-sm font-bold"><i data-lucide="message-circle" class="w-4 h-4"></i>Prévenir sur WhatsApp</a>'
+                   : '<span class="text-xs font-semibold text-red-700">Pas de numéro valide dans le dossier</span>') +
+      '</div>' +
+
 
       // Identité
       '<div class="mt-5 grid sm:grid-cols-3 gap-4">' +
@@ -243,7 +273,7 @@
       '</div>';
 
     var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
-    on('cs-next', function () { update(d.id, { statut: d.statut + 1 }, 'Étape validée : ' + ETAPES[d.statut].toLowerCase()); });
+    on('cs-next', function () { justMoved = d.id; update(d.id, { statut: d.statut + 1 }, 'Étape validée : pensez à prévenir le producteur sur WhatsApp'); });
     on('cs-prev', function () { update(d.id, { statut: d.statut - 1 }); });
     on('cs-note-send', function () { update(d.id, { note_conseiller: $('cs-note').value.trim() || null }, 'Message envoyé au producteur'); });
     on('cs-del', function () { confirmDel = true; renderDetail(); icons(); });
