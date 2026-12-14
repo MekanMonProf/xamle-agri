@@ -455,8 +455,8 @@
     'q-autre': 'Prenez en photo le certificat de résidence. Il est obligatoire. Vous pouvez le demander à la mairie ou au chef de village.',
     'q-recap': 'Vérifiez les informations de votre dossier avant de l\'envoyer.',
     'q-paiement': 'Rien à payer maintenant. Choisissez Wave ou Orange Money. Le conseiller vous enverra la demande de paiement après vérification.',
-    'cue-suivant': 'Quand c\'est fait, touchez le bouton vert « Suivant », en bas de l\'écran, pour passer à l\'étape suivante.',
-    'cue-envoyer': 'Quand c\'est fait, touchez le bouton vert « Envoyer », en bas de l\'écran, pour envoyer votre dossier.',
+    'cue-suivant': 'Touchez maintenant le bouton vert « Suivant ».',
+    'cue-envoyer': 'Touchez maintenant le bouton vert « Envoyer ».',
     'st-SEUL': 'Je travaille seul.',
     'st-PETIT': 'Nous sommes 2 à 10.',
     'st-GRAND': 'Plus de 10 membres.',
@@ -677,8 +677,8 @@
   function dossierNav(d) {
     return '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
       (d.step > 1 ? '<button type="button" onclick="dossierMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' : '<span></span>') +
-      (d.step < 4 ? '<button type="button" onclick="dossierMove(1)" class="btn-primary !min-h-[48px] gap-1.5">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
-                  : '<button type="button" onclick="dossierSubmit()" class="btn-primary !min-h-[48px] gap-1.5"><i data-lucide="send" class="w-5 h-5"></i>Envoyer</button>') + '</div>';
+      (d.step < 4 ? '<button type="button" data-next onclick="dossierMove(1)" class="btn-primary !min-h-[48px] gap-1.5' + (stepComplete(d) ? ' cta-pulse' : '') + '">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
+                  : '<button type="button" data-next onclick="dossierSubmit()" class="btn-primary !min-h-[48px] gap-1.5' + (stepComplete(d) ? ' cta-pulse' : '') + '"><i data-lucide="send" class="w-5 h-5"></i>Envoyer</button>') + '</div>';
   }
 
   function dossierStep1(d) {
@@ -1092,7 +1092,19 @@
   function piecesFilled(d) {
     return !!d.pieces.autre && d.membres.every(function (_, i) { return cniPhoto(d, i, 'recto') && cniPhoto(d, i, 'verso'); });
   }
+  // Étape complète → le bouton vert clignote doucement (repère visuel en plus de l'audio)
+  function stepComplete(d) {
+    if (d.step === 1) return !!d.membresCat && activitesOf(d).length > 0;
+    if (d.step === 2) return infosFilled(d) && membersFilled(d);
+    if (d.step === 3) return piecesFilled(d);
+    return !!(d.autorisation && d.consentDonnees && String(d.telPaiement || '').trim());
+  }
+  function updatePulse() {
+    var b = document.querySelector('#main-content [data-next]'), d = appState.dossier;
+    if (b && d) b.classList.toggle('cta-pulse', stepComplete(d));
+  }
   function checkCues(now) {
+    updatePulse();
     clearTimeout(cueTimer);
     cueTimer = setTimeout(function () {
       var d = appState.dossier;
@@ -2261,7 +2273,7 @@
       '<p class="flex gap-2 items-start text-[12px] text-slate-600"><i data-lucide="eye" class="w-4 h-4 shrink-0 mt-0.5"></i>Votre nom, votre région, la photo et votre numéro (' + esc(P.phone || '—') + ') seront visibles des acheteurs et des autres vendeurs, pour qu\'ils puissent vous appeler.</p></div>';
     var nav = '<div class="grid grid-cols-2 gap-2.5">' +
       '<button type="button" onclick="sellMove(-1)" class="btn-outline gap-1.5"><i data-lucide="arrow-left" class="w-5 h-5"></i>Retour</button>' +
-      (s2.step < 4 ? '<button type="button" onclick="sellMove(1)" class="btn-primary !min-h-[48px] gap-1.5">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
+      (s2.step < 4 ? '<button type="button" onclick="sellMove(1)" class="btn-primary !min-h-[48px] gap-1.5' + (s2.cats && s2.cats.length ? ' cta-pulse' : '') + '">Suivant<i data-lucide="arrow-right" class="w-5 h-5"></i></button>'
                    : '<button type="button" onclick="sellPublish()" class="btn-primary !min-h-[48px] gap-1.5"><i data-lucide="send" class="w-5 h-5"></i>Publier</button>') + '</div>';
     var steps = '<div class="flex items-start justify-between px-1">' + SELL_STEPS.map(function (st, i) {
       var n = i + 1, done = n < s2.step, cur = n === s2.step;
