@@ -446,7 +446,7 @@
    * pas encore, elle lit le texte en français avec la voix du téléphone. */
   var AUDIO_TEXTS = {
     'q-personnes': 'Combien de personnes travaillent dans votre activité ? Seul, de 2 à 10, ou plus de 10.',
-    'q-activite': 'Quelle est votre activité principale ? Touchez l\'image.',
+    'q-activite': 'Quelles sont vos activités principales ? Touchez les images : vous pouvez en choisir plusieurs. Ensuite, touchez le bouton vert « Suivant », en bas de l\'écran, pour passer à l\'étape suivante.',
     'q-groupement': 'Donnez le nom du groupement, la commune, et le quartier ou le village du siège.',
     'q-activite-infos': 'Donnez le nom de votre activité, la commune, et votre quartier ou village.',
     'q-membres': 'Écrivez le nom et le numéro de téléphone de chaque membre. Il faut au moins deux membres.',
@@ -681,7 +681,7 @@
         choice('membresCat', 'SEUL', 'Je travaille seul(e)', d.membresCat, '', people(1, d.membresCat === 'SEUL')) +
         choice('membresCat', 'PETIT', 'Nous sommes 2 à 10', d.membresCat, 'Groupement, association', people(3, d.membresCat === 'PETIT')) +
         choice('membresCat', 'GRAND', 'Plus de 10 membres', d.membresCat, 'Organisation de producteurs', people(5, d.membresCat === 'GRAND')) + '</div>' +
-      '<div class="card space-y-2.5">' + qTitle('sprout', 'Votre activité principale', 'q-activite') +
+      '<div class="card space-y-2.5">' + qTitle('sprout', 'Vos activités principales', 'q-activite') +
         '<p class="text-[12.5px] text-slate-600 -mt-1">Vous pouvez en choisir plusieurs.</p>' +
         '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
           var on = activitesOf(d).indexOf(a[0]) >= 0;
