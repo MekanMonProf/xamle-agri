@@ -396,6 +396,13 @@
     dossier();
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender();
+    speakSuivi();   // dossier déjà envoyé : où il en est, lu tout de suite
+  }
+  // Version simple : l'état du dossier envoyé est lu automatiquement
+  function speakSuivi() {
+    var d = appState.dossier;
+    if (!d || !d.envoyeLe || !isSimple() || appState.formMode === 'ECRIT') return;
+    setTimeout(function () { speak(d.suivi >= SUIVI.length ? 'suivi-fin' : 'suivi-' + Math.max(1, d.suivi)); }, 400);
   }
   function closeDossier() { stopAudio(); appState.openDossier = false; if (isSimple()) return switchTab('accueil'); renderFormalisation(); afterRender(); }
 
@@ -1079,6 +1086,7 @@
       var advanced = r.statut > d.suivi;
       d.suivi = r.statut; d.noteConseiller = r.note || '';
       saveNow(); refreshView();
+      if (advanced && (appState.openDossier || appState.simpleView === 'dossier')) speakSuivi();
       if (advanced) {
         showToast(d.suivi >= SUIVI.length ? 'Félicitations, vos documents sont disponibles !' : 'Votre conseiller a validé : ' + SUIVI[d.suivi - 1].toLowerCase() + '.');
         try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
@@ -1234,6 +1242,7 @@
     $('main-content').scrollTop = 0;
     renderDossier(); afterRender(); saveNow();
     showToast('Dossier envoyé ! Un conseiller XAMLE AGRI va le vérifier.');
+    if (vocalMode()) setTimeout(function () { speak('suivi-1'); }, 400);   // « Votre dossier est envoyé… en train de le vérifier »
     syncDossier();
   }
 
