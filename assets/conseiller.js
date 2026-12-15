@@ -77,7 +77,7 @@
     $('cs-login').classList.add('hidden'); $('cs-app').classList.remove('hidden');
     $('cs-user').classList.remove('hidden'); $('cs-user').classList.add('flex');
     $('cs-email').textContent = session.email || '';
-    refresh();
+    refresh(); if (typeof refreshRelations === 'function') setTimeout(refreshRelations, 300);
   }
   function logout() { saveSession(null); dossiers = []; selected = null; showLogin(); }
 
@@ -296,8 +296,79 @@
     setTimeout(function () { t.remove(); }, 2600);
   }
 
+
+  // ---------- Mises en relation acheteurs / vendeurs ----------
+  var view = 'dossiers', relations = [], relSig = null;
+  var REL_STATUT = { EN_ATTENTE: ['En attente', 'bg-amber-100 text-amber-900'], ACCEPTEE: ['Acceptée', 'bg-xamle-greenPale text-xamle-green'], REFUSEE: ['Refusée', 'bg-slate-100 text-slate-600'] };
+  function setView(v) {
+    view = v;
+    $('cs-tab-dossiers').classList.toggle('on', v === 'dossiers'); $('cs-tab-relations').classList.toggle('on', v === 'relations');
+    $('cs-dossiers-view').classList.toggle('hidden', v !== 'dossiers'); $('cs-relations').classList.toggle('hidden', v !== 'relations');
+    if (v === 'relations') { relSig = null; renderRelations(); }
+  }
+  $('cs-tab-dossiers').addEventListener('click', function () { setView('dossiers'); });
+  $('cs-tab-relations').addEventListener('click', function () { setView('relations'); });
+  function refreshRelations() {
+    if (!session) return;
+    api('interets?select=*,stocks(produit,vendeur,region,telephone,prix,unite,demo)&order=cree_le.desc').then(function (rows) {
+      relations = rows || [];
+      var pending = relations.filter(function (r) { return r.statut === 'EN_ATTENTE'; }).length, badge = $('cs-rel-badge');
+      badge.textContent = pending; badge.classList.toggle('hidden', !pending); badge.classList.toggle('flex', !!pending);
+      var sig = relations.map(function (r) { return r.id + r.maj_le; }).join('|');
+      if (view === 'relations' && sig !== relSig) { relSig = sig; renderRelations(); }
+    }).catch(function (e) {
+      if (view === 'relations') $('cs-relations').innerHTML = '<p class="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-red-700">' + esc(/interets|relation|42P01|PGRST/.test(e.message) ? 'La table des mises en relation n\'existe pas encore : lancez le script relation.sql dans Supabase.' : e.message) + '</p>';
+    });
+  }
+  function telLink(t, label, cls) {
+    var n = String(t || '').replace(/[^0-9+]/g, ''); if (n.length === 9) n = '+221' + n;
+    if (!n) return '<span class="text-xs text-slate-400">Pas de numéro</span>';
+    return '<a href="tel:' + n + '" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg ' + cls + ' text-xs font-bold"><i data-lucide="phone" class="w-3.5 h-3.5"></i>' + label + '</a>' +
+      '<a href="https://wa.me/' + n.replace('+', '') + '" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-bold"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i>WhatsApp</a>';
+  }
+  function renderRelations() {
+    var n = function (f) { return relations.filter(f).length; };
+    var total = relations.length, acc = n(function (r) { return r.statut === 'ACCEPTEE'; });
+    var volume = relations.filter(function (r) { return r.statut === 'ACCEPTEE'; }).reduce(function (t, r) { return t + r.quantite * ((r.stocks && r.stocks.prix) || 0); }, 0);
+    $('cs-relations').innerHTML =
+      '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">' +
+        stat('handshake', 'Demandes d\'acheteurs', total, 'bg-slate-100 text-slate-700') +
+        stat('hourglass', 'En attente de réponse', n(function (r) { return r.statut === 'EN_ATTENTE'; }), 'bg-amber-100 text-amber-800') +
+        stat('circle-check', 'Acceptées (contact échangé)', acc, 'bg-xamle-greenPale text-xamle-green') +
+        stat('coins', 'Volume accepté (FCFA)', Number(volume).toLocaleString('fr-FR'), 'bg-xamle-blueLight text-xamle-blue') +
+      '</div>' +
+      '<div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">' +
+      (relations.length ? relations.map(function (r) {
+        var s2 = r.stocks || {}, st = REL_STATUT[r.statut] || REL_STATUT.EN_ATTENTE;
+        return '<div class="p-4 grid md:grid-cols-[1.2fr_1.2fr_auto] gap-3 items-start">' +
+          '<div><p class="text-xs font-bold text-slate-400">' + fmtDate(r.cree_le, true) + (s2.demo ? ' · offre d\'exemple' : '') + '</p>' +
+            '<p class="font-extrabold">' + esc(s2.produit || 'Offre retirée') + ' · ' + Number(r.quantite).toLocaleString('fr-FR') + ' ' + esc(s2.unite === 'Kg' ? 'kg' : (s2.unite || '')) + '</p>' +
+            '<p class="text-xs text-slate-600">Vendeur : ' + esc(s2.vendeur || '—') + (s2.region ? ' · ' + esc(s2.region) : '') + ' · ' + Number(r.quantite * (s2.prix || 0)).toLocaleString('fr-FR') + ' FCFA</p>' +
+            '<div class="mt-1.5 flex flex-wrap gap-1.5">' + telLink(s2.telephone || '', 'Vendeur', 'bg-slate-100 text-slate-700') + '</div></div>' +
+          '<div><p class="text-xs font-bold text-slate-400">Acheteur</p><p class="font-bold">' + esc(r.acheteur_nom) + '</p>' +
+            '<p class="text-xs text-slate-600">' + esc(r.acheteur_region || '') + '</p>' +
+            '<div class="mt-1.5 flex flex-wrap gap-1.5">' + telLink(r.acheteur_tel, 'Acheteur', 'bg-slate-100 text-slate-700') + '</div></div>' +
+          '<div class="flex md:flex-col items-end gap-2"><span class="pill ' + st[1] + '">' + st[0] + (r.repondu_par === 'CONSEILLER' ? ' (conseiller)' : '') + '</span>' +
+            (r.statut === 'EN_ATTENTE' ? '<div class="flex gap-1.5"><button type="button" data-rel="' + r.id + '" data-ok="0" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">Refuser</button>' +
+              '<button type="button" data-rel="' + r.id + '" data-ok="1" class="px-3 py-1.5 rounded-lg bg-xamle-green text-white text-xs font-bold">Accepter pour le vendeur</button></div>' : '') +
+          '</div></div>';
+      }).join('') : '<p class="p-5 text-sm text-slate-500">Aucune demande pour l\'instant. Quand un acheteur touche « Je suis intéressé » sur une offre, elle apparaît ici.</p>') +
+      '</div>' +
+      '<p class="text-xs text-slate-500">« Accepter pour le vendeur » sert quand le vendeur n\'a pas l\'application (ou pour les offres d\'exemple) : appelez-le d\'abord pour avoir son accord. L\'acheteur reçoit alors le numéro du vendeur, ou à défaut celui du conseiller.</p>';
+    Array.prototype.forEach.call($('cs-relations').querySelectorAll('[data-rel]'), function (b) {
+      b.addEventListener('click', function () {
+        var ok = b.getAttribute('data-ok') === '1';
+        api('interets?id=eq.' + b.getAttribute('data-rel'), { method: 'PATCH', body: { statut: ok ? 'ACCEPTEE' : 'REFUSEE', repondu_par: 'CONSEILLER' }, prefer: 'return=minimal' })
+          .then(function () { toast(ok ? 'Demande acceptée : l\'acheteur est prévenu.' : 'Demande refusée.'); refreshRelations(); })
+          .catch(function (e) { toast('Erreur : ' + e.message); });
+      });
+    });
+    icons();
+  }
   // ---------- Démarrage ----------
   try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
   if (session) showApp(); else showLogin();
   setInterval(function () { if (!document.hidden && document.activeElement !== $('cs-note')) refresh(); }, 4000);
+  setInterval(function () { if (!document.hidden) refreshRelations(); }, 6000);
+  setView('dossiers'); if (session) refreshRelations();
 })();

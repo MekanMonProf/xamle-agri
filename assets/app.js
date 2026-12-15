@@ -499,6 +499,9 @@
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
     'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
+    'm-interesse': 'Combien voulez-vous acheter ? Touchez plus ou moins, puis touchez le bouton vert « Envoyer ma demande ».',
+    'm-demande': 'Un acheteur est intéressé par votre offre. Ouvrez Mes offres, puis touchez Accepter pour lui donner votre numéro.',
+    'm-acceptee': 'Bonne nouvelle : le vendeur a accepté votre demande. Touchez Appeler pour le joindre.',
     'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.',
     'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.',
     'md-titre': 'Votre structure est formalisée. Voici vos numéros, vos documents, les structures qui peuvent vous accompagner et les offres des partenaires.',
@@ -1774,7 +1777,7 @@
         '<div class="flex items-center gap-2"><h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
         '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
-          simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
+          simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', pendingReceived().length ? '<span class="pill bg-red-600 text-white mt-1">' + pendingReceived().length + ' demande' + (pendingReceived().length > 1 ? 's' : '') + ' d\'acheteur</span>' : mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
           simpleTile('openAide()', 'opportunites', 'compass', 'Orientation', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Appels à candidature</span>') +
           simpleTile('callAdvisor()', 'assistance', 'headset', 'Appeler un conseiller', 'h-conseiller') +
         '</div>' +
@@ -2244,8 +2247,9 @@
     $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Marché', 'h-vendre') +
       '<div class="grid grid-cols-2 gap-2.5">' +
         '<button type="button" onclick="startSell()" class="flex flex-col items-center gap-2 p-4 rounded-3xl bg-xamle-green text-white"><span class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center"><i data-lucide="hand-coins" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Vendre</span></button>' +
-        '<button type="button" onclick="' + (mine ? 'showMyOffers()' : 'startSell()') + '" class="flex flex-col items-center gap-2 p-4 rounded-3xl bg-white border-2 border-slate-200"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center"><i data-lucide="shopping-basket" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Mes offres' + (mine ? ' (' + mine + ')' : '') + '</span></button>' +
+        '<button type="button" onclick="' + (mine ? 'showMyOffers()' : 'startSell()') + '" class="relative flex flex-col items-center gap-2 p-4 rounded-3xl bg-white border-2 border-slate-200"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center"><i data-lucide="shopping-basket" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Mes offres' + (mine ? ' (' + mine + ')' : '') + '</span>' + (pendingReceived().length ? '<span class="absolute -top-2 -right-2 min-w-[28px] h-7 px-2 rounded-full bg-red-600 text-white text-[13px] font-extrabold flex items-center justify-center ring-2 ring-white">' + pendingReceived().length + '</span>' : '') + '</button>' +
       '</div>' +
+      myInterestsBlock() +
       '<h2 class="flex items-center gap-2 text-[15px] font-extrabold pt-1"><i data-lucide="store" class="w-5 h-5 text-xamle-green"></i>Les offres des autres vendeurs</h2>' +
       (others.length ? others.map(function (o) {
         var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
@@ -2258,8 +2262,11 @@
               '<span class="block text-[13.5px] font-bold mt-1">' + Number(o.stock).toLocaleString('fr-FR') + ' ' + esc(o.unit === 'Kg' ? 'kg' : o.unit) + ' · ' + Number(o.price).toLocaleString('fr-FR') + ' FCFA/' + esc(o.unit === 'Kg' ? 'kg' : o.unit) + '</span>' +
               (o.formalized ? '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-xamle-green mt-0.5"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i>Vendeur formalisé</span>' : '') + '</span>' +
             sayBtn('m-' + o.id, say) + '</div>' +
-          (tel ? '<div class="grid grid-cols-2 gap-2"><a href="tel:' + tel + '" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-xamle-green text-white text-[14px] font-bold"><i data-lucide="phone" class="w-4 h-4"></i>Appeler</a>' +
-                   '<a href="https://wa.me/' + tel.replace('+', '') + '" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#25D366] text-white text-[14px] font-bold"><i data-lucide="message-circle" class="w-4 h-4"></i>WhatsApp</a></div>' : '') +
+          (function () {
+            var mi = myInterest(o.id), st = mi && (INT_STATUT[mi.statut] || INT_STATUT.EN_ATTENTE);
+            if (mi) return '<p class="flex items-center gap-1.5 text-[13px] font-bold ' + (mi.statut === 'ACCEPTEE' ? 'text-xamle-green' : 'text-amber-800') + '"><i data-lucide="' + st[2] + '" class="w-4 h-4"></i>Votre demande : ' + st[0].toLowerCase() + '</p>' + (mi.statut === 'ACCEPTEE' ? contactButtons(mi.telephone) : '');
+            return '<button type="button" onclick="openInterest(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-xamle-green text-white text-[15px] font-bold"><i data-lucide="hand" class="w-5 h-5"></i>Je suis intéressé</button>';
+          })() +
         '</div>';
       }).join('') : '<p class="text-[13px] text-slate-500 card">Pas encore d\'offre d\'autres vendeurs. Elles apparaîtront ici dès qu\'ils publieront.</p>') +
     '</div>';
@@ -2364,6 +2371,175 @@
     else { renderMyOffers(); afterRender(); }
     showToast('Offre retirée.');
   }
+
+  // =================================================================
+  // Mise en relation acheteurs / vendeurs
+  //  - l'acheteur touche « Je suis intéressé » et choisit la quantité ;
+  //  - le vendeur accepte ou refuse dans « Mes offres » ;
+  //  - les numéros ne sont échangés qu'après l'accord.
+  // =================================================================
+  var INT_STATUT = {
+    EN_ATTENTE: ['En attente', 'bg-amber-100 text-amber-900', 'hourglass'],
+    ACCEPTEE: ['Acceptée', 'bg-xamle-greenPale text-xamle-green', 'circle-check'],
+    REFUSEE: ['Refusée', 'bg-slate-100 text-slate-600', 'circle-x']
+  };
+  function relOk() { return !!(window.XamleRemote && window.XamleRemote.markInterest); }
+  function myInterest(offerId) { return (appState.mesInterets || []).filter(function (x) { return x.offre.id === offerId; })[0]; }
+  function pendingReceived() { return (appState.demandesRecues || []).filter(function (x) { return x.statut === 'EN_ATTENTE'; }); }
+  function offerById(id) { return productsData.filter(function (p) { return p.id === id; })[0]; }
+
+  function contactButtons(tel) {
+    var n = phoneLink(tel);
+    if (!n) return '<button type="button" onclick="callAdvisor()" class="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-xamle-blue text-white text-[14px] font-bold"><i data-lucide="headset" class="w-4 h-4"></i>Passer par mon conseiller</button>';
+    return '<div class="grid grid-cols-2 gap-2"><a href="tel:' + n + '" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-xamle-green text-white text-[14px] font-bold"><i data-lucide="phone" class="w-4 h-4"></i>Appeler</a>' +
+      '<a href="https://wa.me/' + n.replace('+', '') + '" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#25D366] text-white text-[14px] font-bold"><i data-lucide="message-circle" class="w-4 h-4"></i>WhatsApp</a></div>';
+  }
+
+  // ---------- Côté acheteur ----------
+  var interestDraft = null;
+  function openInterest(offerId) {
+    var o = offerById(offerId); if (!o) return;
+    interestDraft = { id: offerId, qty: Math.min(Number(o.stock) || 100, 100), nom: P.name || '', tel: P.phone || '' };
+    renderInterestModal();
+    if (isSimple() && appState.formMode !== 'ECRIT') speak('m-interesse');
+  }
+  function interestQty(delta) {
+    var o = offerById(interestDraft.id);
+    interestDraft.qty = Math.max(10, Math.min(Number(o.stock) || 1e9, interestDraft.qty + delta));
+    renderInterestModal();
+  }
+  function interestField(k, v) { interestDraft[k] = v; }
+  function renderInterestModal() {
+    var o = offerById(interestDraft.id), d = interestDraft, unit = o.unit === 'Kg' ? 'kilos' : o.unit;
+    var b = function (sign, step, icon) {
+      return '<button type="button" onclick="interestQty(' + (sign * step) + ')" aria-label="' + (sign > 0 ? 'Plus' : 'Moins') + '" class="w-14 h-14 rounded-2xl bg-xamle-green text-white flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-7 h-7"></i></button>';
+    };
+    openModal('<div class="p-5 space-y-4">' +
+      '<div class="flex gap-3 items-center">' +
+        '<img src="' + (o.photo || actImgSrc(o.category || o.title) || '') + '" alt="" class="w-16 h-16 rounded-2xl object-cover shrink-0 bg-slate-100">' +
+        '<span class="flex-1 min-w-0"><span class="block text-[17px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
+        '<span class="block text-[12.5px] text-slate-600">' + esc(o.seller || '') + (o.region ? ' · ' + esc(o.region) : '') + '</span>' +
+        '<span class="block text-[13px] font-bold">' + Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo · ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + esc(unit) + ' disponibles</span></span>' +
+        sayBtn('m-interesse') + '</div>' +
+      '<div class="space-y-2"><p class="text-[14px] font-extrabold">Combien voulez-vous ?</p>' +
+        '<div class="flex items-center gap-3">' + b(-1, 10, 'minus') +
+          '<div class="flex-1 text-center"><span class="block text-[30px] font-extrabold leading-none tabular-nums">' + Number(d.qty).toLocaleString('fr-FR') + '</span><span class="block text-[12px] font-bold text-slate-600 mt-1">' + esc(unit) + '</span></div>' +
+          b(1, 10, 'plus') + '</div>' +
+        '<p class="text-center text-[12.5px] text-slate-600">Total estimé : <b class="text-xamle-text">' + Number(d.qty * o.price).toLocaleString('fr-FR') + ' FCFA</b></p></div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+        '<label class="block"><span class="field-label">Votre nom</span><input class="field-sm" value="' + esc(d.nom) + '" oninput="interestField(\'nom\', this.value)"></label>' +
+        '<label class="block"><span class="field-label">Votre téléphone</span><input class="field-sm" type="tel" inputmode="tel" value="' + esc(d.tel) + '" oninput="interestField(\'tel\', this.value)"></label></div>' +
+      '<p class="flex gap-2 items-start text-[12px] text-slate-600"><i data-lucide="shield-check" class="w-4 h-4 shrink-0 mt-0.5 text-xamle-green"></i>Le vendeur voit votre nom, votre région et la quantité. Votre numéro ne lui est donné que s\'il accepte, et vous recevez alors le sien.</p>' +
+      '<div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeModal()" class="btn-outline !min-h-[52px]">Annuler</button>' +
+        '<button type="button" id="interest-send" onclick="sendInterest()" class="btn-primary !min-h-[52px] gap-1.5 cta-pulse"><i data-lucide="send" class="w-5 h-5"></i>Envoyer ma demande</button></div>' +
+    '</div>');
+  }
+  function sendInterest() {
+    var d = interestDraft, o = offerById(d.id);
+    if (!String(d.nom).trim() || !String(d.tel).trim()) return showToast('Indiquez votre nom et votre téléphone.');
+    if (!relOk()) return showToast('Pas de connexion : réessayez dans un moment.');
+    var btn = $('interest-send'); if (btn) { btn.disabled = true; btn.textContent = 'Envoi…'; }
+    window.XamleRemote.markInterest({ offre_id: d.id, acheteur_nom: d.nom.trim(), acheteur_tel: d.tel.trim(), acheteur_region: P.region || '', quantite: d.qty })
+      .then(function (r) {
+        appState.mesInterets = [{ id: r.id, jeton: r.jeton, quantite: d.qty, statut: 'EN_ATTENTE', cree: new Date().toISOString(),
+          offre: { id: o.id, title: o.title, seller: o.seller, region: o.region, price: o.price, unit: o.unit, photo: o.photo || null, category: o.category } }]
+          .concat(appState.mesInterets || []);
+        saveNow(); closeModal(); stopAudio();
+        showToast('Demande envoyée au vendeur. Vous serez prévenu de sa réponse.');
+        if (appState.simpleView === 'marche') { renderMarket(); afterRender(); }
+      })
+      .catch(function (e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Envoyer ma demande'; }
+        showToast(/introuvable/i.test(e.message) ? 'Cette offre n\'est plus disponible.' : 'Envoi impossible : vérifiez la connexion et réessayez.');
+      });
+  }
+  function myInterestsBlock() {
+    var list = appState.mesInterets || [];
+    if (!list.length) return '';
+    return '<h2 class="flex items-center gap-2 text-[15px] font-extrabold pt-1"><i data-lucide="hand-coins" class="w-5 h-5 text-xamle-green"></i>Mes demandes d\'achat</h2>' +
+      list.map(function (x) {
+        var st = INT_STATUT[x.statut] || INT_STATUT.EN_ATTENTE, unit = x.offre.unit === 'Kg' ? 'kg' : x.offre.unit;
+        return '<div class="card !p-3 space-y-2.5' + (x.statut === 'ACCEPTEE' ? ' border-2 border-xamle-green' : '') + '">' +
+          '<div class="flex gap-3 items-center">' +
+            '<img src="' + (x.offre.photo || actImgSrc(x.offre.category || x.offre.title) || '') + '" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-slate-100">' +
+            '<span class="flex-1 min-w-0"><span class="block text-[15px] font-extrabold leading-tight">' + esc(x.offre.title) + ' · ' + Number(x.quantite).toLocaleString('fr-FR') + ' ' + esc(unit) + '</span>' +
+            '<span class="block text-[12px] text-slate-600 truncate">' + esc(x.vendeur || x.offre.seller || '') + '</span></span>' +
+            '<span class="pill ' + st[1] + ' shrink-0 inline-flex items-center gap-1"><i data-lucide="' + st[2] + '" class="w-3.5 h-3.5"></i>' + st[0] + '</span></div>' +
+          (x.statut === 'ACCEPTEE' ? contactButtons(x.telephone) : x.statut === 'EN_ATTENTE' ? '<p class="text-[12px] text-slate-500">Le vendeur n\'a pas encore répondu.</p>' : '') +
+        '</div>';
+      }).join('');
+  }
+
+  // ---------- Côté vendeur ----------
+  function receivedFor(offerRemoteId) { return (appState.demandesRecues || []).filter(function (x) { return x.offre_id === offerRemoteId; }); }
+  function receivedBlock(o) {
+    if (!o.remote) return '';
+    var list = receivedFor(o.remote.id);
+    if (!list.length) return '<p class="text-[12.5px] text-slate-500 flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4"></i>Pas encore de demande d\'acheteur.</p>';
+    return '<div class="space-y-2"><p class="text-[14px] font-extrabold flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4 text-xamle-green"></i>Demandes d\'acheteurs (' + list.length + ')</p>' +
+      list.map(function (x) {
+        var st = INT_STATUT[x.statut] || INT_STATUT.EN_ATTENTE;
+        return '<div class="p-3 rounded-2xl ' + (x.statut === 'EN_ATTENTE' ? 'bg-amber-50 border border-amber-200' : 'bg-xamle-bg') + ' space-y-2">' +
+          '<div class="flex items-center gap-2"><span class="flex-1 min-w-0"><span class="block text-[14.5px] font-extrabold">' + esc(x.acheteur_nom) + '</span>' +
+            '<span class="block text-[12.5px] text-slate-600">' + Number(x.quantite).toLocaleString('fr-FR') + ' kilos' + (x.acheteur_region ? ' · ' + esc(x.acheteur_region) : '') + ' · ' + Number(x.quantite * o.price).toLocaleString('fr-FR') + ' FCFA</span></span>' +
+            '<span class="pill ' + st[1] + ' shrink-0">' + st[0] + '</span></div>' +
+          (x.statut === 'EN_ATTENTE'
+            ? '<div class="grid grid-cols-2 gap-2"><button type="button" onclick="answerDemand(\'' + o.id + '\',\'' + x.id + '\',false)" class="btn-outline !min-h-[44px]">Refuser</button>' +
+              '<button type="button" onclick="answerDemand(\'' + o.id + '\',\'' + x.id + '\',true)" class="btn-primary !min-h-[44px] gap-1.5 cta-pulse"><i data-lucide="check" class="w-5 h-5"></i>Accepter</button></div>'
+            : x.statut === 'ACCEPTEE' ? contactButtons(x.acheteur_tel) : '') +
+        '</div>';
+      }).join('') + '</div>';
+  }
+  function answerDemand(prodId, demandId, ok) {
+    var o = (appState.publishedProducts || []).filter(function (p) { return p.id === prodId; })[0];
+    if (!o || !o.remote || !relOk()) return;
+    window.XamleRemote.answerDemand(demandId, o.remote.jeton, ok).then(function (r) {
+      (appState.demandesRecues || []).forEach(function (x) { if (x.id === demandId) { x.statut = r.statut; x.acheteur_tel = r.acheteur_tel; } });
+      saveNow(); renderMyOffers(); afterRender();
+      showToast(ok ? 'Demande acceptée : vous pouvez appeler l\'acheteur.' : 'Demande refusée.');
+    }).catch(function () { showToast('Réponse impossible : vérifiez la connexion.'); });
+  }
+
+  // ---------- Synchronisation (toutes les 15 secondes) ----------
+  var relSyncing = false;
+  function syncRelations() {
+    if (!relOk() || relSyncing || document.hidden) return;
+    var mine = (appState.mesInterets || []).filter(function (x) { return x.statut === 'EN_ATTENTE'; });
+    var offres = (appState.publishedProducts || []).filter(function (p) { return p.remote; }).map(function (p) { return { id: p.remote.id, jeton: p.remote.jeton }; });
+    if (!mine.length && !offres.length) return;
+    relSyncing = true;
+    var jobs = [];
+    if (mine.length) jobs.push(window.XamleRemote.followInterests(mine.map(function (x) { return { id: x.id, jeton: x.jeton }; })).then(function (rows) {
+      var accepted = false;
+      rows.forEach(function (r) {
+        (appState.mesInterets || []).forEach(function (x) {
+          if (x.id === r.id && x.statut !== r.statut) { x.statut = r.statut; x.vendeur = r.vendeur; x.telephone = r.telephone; if (r.statut === 'ACCEPTEE') accepted = true; }
+        });
+      });
+      return accepted ? 'acceptee' : null;
+    }));
+    if (offres.length) jobs.push(window.XamleRemote.receivedDemands(offres).then(function (rows) {
+      var seen = appState.demandesVues || [], fresh = rows.filter(function (x) { return x.statut === 'EN_ATTENTE' && seen.indexOf(x.id) < 0; });
+      appState.demandesRecues = rows;
+      appState.demandesVues = seen.concat(fresh.map(function (x) { return x.id; }));
+      return fresh.length ? 'demande' : null;
+    }));
+    Promise.all(jobs).then(function (events) {
+      relSyncing = false; saveNow();
+      var typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      if (!typing && $('modal-backdrop').classList.contains('hidden')) {
+        if (appState.simpleView === 'marche') { renderMarket(); afterRender(); }
+        else if (appState.simpleView === 'offres') { renderMyOffers(); afterRender(); }
+        else if (appState.currentTab === 'accueil' && !appState.simpleView && !appState.simpleSell && isSimple()) switchTab('accueil');
+      }
+      var vocal = isSimple() && appState.formMode !== 'ECRIT';
+      if (events.indexOf('demande') >= 0) { showToast('Un acheteur est intéressé par votre offre !'); if (vocal) speak('m-demande'); }
+      else if (events.indexOf('acceptee') >= 0) { showToast('Le vendeur a accepté votre demande !'); if (vocal) speak('m-acceptee'); }
+    }).catch(function () { relSyncing = false; });
+  }
+  setInterval(syncRelations, 15000);
+  setTimeout(syncRelations, 2500);
+
   function renderMyOffers() {
     var list = appState.publishedProducts || [];
     $('main-content').innerHTML = '<div class="space-y-3.5">' +
@@ -2378,6 +2554,7 @@
             '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
             '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
           '<div class="grid grid-cols-2 gap-2">' + recapTile('scale', 'Quantité', Number(o.stock).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>' +
+          receivedBlock(o) +
           (asking
             ? '<div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-[13.5px] font-bold text-red-800">Retirer cette offre ?</p><div class="grid grid-cols-2 gap-2">' +
                 '<button type="button" onclick="askRemoveOffer(null)" class="btn-outline !min-h-[44px]">Non</button>' +
@@ -2412,7 +2589,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 

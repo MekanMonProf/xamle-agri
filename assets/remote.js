@@ -54,7 +54,7 @@
   }
 
   // Le jeton secret d'une offre n'est jamais lu par l'application
-  var STOCK_COLS = 'id,filiere,produit,vendeur,region,quantite,unite,prix,formalise,disponibilite,icone,couleur,demo,cree_le,photo,telephone';
+  var STOCK_COLS = 'id,filiere,produit,vendeur,region,quantite,unite,prix,formalise,disponibilite,icone,couleur,demo,cree_le,photo';   // le numéro du vendeur n'est donné qu'après son accord
 
   // Seulement les offres du Marché (rafraîchies à l'ouverture du Marché)
   function loadOffers() {
@@ -106,6 +106,13 @@
   function publishOffer(o) { return rpc('publier_offre', { o: o }); }
   function removeOffer(id, jeton) { return rpc('retirer_offre', { p_id: id, p_jeton: jeton }); }
 
+  // Mise en relation : demande d'achat, suivi par l'acheteur, demandes reçues et réponse du vendeur
+  function markInterest(i) { return rpc('marquer_interet', { i: i }); }
+  function followInterests(list) { return rpc('suivre_interets', { ids: list }); }
+  function receivedDemands(offres) { return rpc('demandes_recues', { offres: offres }); }
+  function answerDemand(id, offreJeton, ok) { return rpc('repondre_interet', { p_id: id, p_offre_jeton: offreJeton, p_accepte: ok }); }
+
   window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, cached: cached,
-    submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer };
+    submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer,
+    markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand };
 })();
