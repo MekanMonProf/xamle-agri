@@ -437,7 +437,7 @@
   // Photo réelle de chaque activité (assets/img/act/<nom>.jpg), à la place de l'icône
   function actSlug(name) { return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0]; }
   var ACT_PHOTOS = ['maraichage', 'cereales', 'elevage', 'aviculture', 'pisciculture', 'apiculture', 'transformation'];
-  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215b' : null; }
+  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215c' : null; }
   function actPhoto(a, on) {
     var src = actImgSrc(a[0]);
     if (!src) return '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>';
