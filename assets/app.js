@@ -2290,6 +2290,7 @@
       })() +
       (appState.marketTab === 'mes' ? myOfferCards() : (
       myInterestsBlock() +
+      '<h2 class="flex items-center gap-2 text-[15px] font-extrabold pt-1"><i data-lucide="store" class="w-5 h-5 text-xamle-green"></i>Offres des autres vendeurs' + (others.length ? ' (' + others.length + ')' : '') + '</h2>' +
       (others.length ? others.map(function (o) {
         var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
         return '<div class="card !p-3 space-y-2.5">' +
