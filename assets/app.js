@@ -434,6 +434,15 @@
     renderDossier(); afterRender(); saveNow();
     if (i < 0 && vocalMode() && !d.envoyeLe) speakSeq([actAudioId(name)]);
   }
+  // Photo réelle de chaque activité (assets/img/act/<nom>.jpg), à la place de l'icône
+  function actSlug(name) { return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0]; }
+  var ACT_PHOTOS = ['maraichage', 'cereales', 'elevage', 'aviculture', 'pisciculture', 'apiculture', 'transformation'];
+  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215b' : null; }
+  function actPhoto(a, on) {
+    var src = actImgSrc(a[0]);
+    if (!src) return '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>';
+    return '<span class="block w-full aspect-square rounded-xl overflow-hidden bg-slate-100"><img src="' + src + '" alt="" loading="lazy" class="w-full h-full object-cover"></span>';
+  }
   function actAudioId(name) {
     return 'act-' + String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0];
   }
@@ -700,9 +709,9 @@
         '<p class="text-[12.5px] text-slate-600 -mt-1">Vous pouvez en choisir plusieurs.</p>' +
         '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
           var on = activitesOf(d).indexOf(a[0]) >= 0;
-          return '<div class="relative"><button type="button" aria-pressed="' + on + '" onclick="toggleActivite(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative w-full h-full flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
-            (on ? '<span class="absolute top-1 left-1 w-6 h-6 rounded-full bg-xamle-green text-white flex items-center justify-center"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
-            '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
+          return '<div class="relative"><button type="button" aria-pressed="' + on + '" onclick="toggleActivite(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative w-full h-full flex flex-col items-center gap-1 p-1.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+            (on ? '<span class="absolute top-2.5 left-2.5 z-10 w-7 h-7 rounded-full bg-xamle-green text-white flex items-center justify-center ring-2 ring-white"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
+            actPhoto(a, on) +
             '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>' +
             '<span class="absolute -top-1.5 -right-1.5">' + miniSayBtn(actAudioId(a[0])) + '</span></div>';
         }).join('') + '</div></div>' +
@@ -2242,7 +2251,7 @@
         var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
         return '<div class="card !p-3 space-y-2.5">' +
           '<div class="flex gap-3">' +
-            (o.photo ? '<img src="' + o.photo + '" alt="" onclick="zoomPhoto(this.src)" class="w-20 h-20 rounded-2xl object-cover shrink-0 cursor-zoom-in">'
+            (o.photo || actImgSrc(o.category || o.title) ? '<img src="' + (o.photo || actImgSrc(o.category || o.title)) + '" alt="" onclick="zoomPhoto(this.src)" class="w-20 h-20 rounded-2xl object-cover shrink-0 cursor-zoom-in">'
                      : '<span class="w-20 h-20 rounded-2xl flex items-center justify-center shrink-0 ' + esc(o.badgeBg || 'bg-xamle-greenPale text-xamle-green') + '"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-9 h-9"></i></span>') +
             '<span class="flex-1 min-w-0"><span class="flex items-start gap-1"><span class="flex-1 block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' + (o.demo ? '<span class="pill bg-slate-100 text-slate-500 shrink-0">Exemple</span>' : '') + '</span>' +
               '<span class="block text-[12.5px] text-slate-600 truncate">' + esc(o.seller || '') + (o.region ? ' · ' + esc(o.region) : '') + '</span>' +
@@ -2289,9 +2298,9 @@
     if (s2.step === 1) body = '<div class="card space-y-3">' + qTitle('shopping-basket', 'Que voulez-vous vendre ?', 'v-produit') +
       '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
         var on = s2.cats.indexOf(a[0]) >= 0;
-        return '<button type="button" aria-pressed="' + on + '" onclick="sellToggle(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
-          (on ? '<span class="absolute top-1 right-1 w-6 h-6 rounded-full bg-xamle-green text-white flex items-center justify-center"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
-          '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
+        return '<button type="button" aria-pressed="' + on + '" onclick="sellToggle(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative flex flex-col items-center gap-1 p-1.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
+          (on ? '<span class="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-xamle-green text-white flex items-center justify-center ring-2 ring-white"><i data-lucide="check" class="w-4 h-4"></i></span>' : '') +
+          actPhoto(a, on) +
           '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
       }).join('') + '</div>' +
       '</div>' +
