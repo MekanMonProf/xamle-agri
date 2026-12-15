@@ -421,7 +421,7 @@
 
   // Chaque étape et chaque choix a son image, pour ceux qui lisent peu
   var STEP_ICONS = ['users', 'user-pen', 'camera', 'send'];
-  var ACTIVITES = [['Maraîchage', 'carrot'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
+  var ACTIVITES = [['Maraîchage', 'carrot'], ['Fruits et légumes', 'apple'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
     ['Pisciculture', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
 
   // Plusieurs activités possibles : d.activites (liste) et d.activite (texte « A, B » pour les écrans et documents)
@@ -436,8 +436,8 @@
   }
   // Photo réelle de chaque activité (assets/img/act/<nom>.jpg), à la place de l'icône
   function actSlug(name) { return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0]; }
-  var ACT_PHOTOS = ['maraichage', 'cereales', 'elevage', 'aviculture', 'pisciculture', 'apiculture', 'transformation'];
-  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215c' : null; }
+  var ACT_PHOTOS = ['maraichage', 'fruits', 'cereales', 'elevage', 'aviculture', 'pisciculture', 'apiculture', 'transformation'];
+  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215d' : null; }
   function actPhoto(a, on) {
     var src = actImgSrc(a[0]);
     if (!src) return '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>';
@@ -477,7 +477,7 @@
     'st-SEUL': 'Je travaille seul.',
     'st-PETIT': 'Nous sommes 2 à 10.',
     'st-GRAND': 'Plus de 10 membres.',
-    'act-maraichage': 'Maraîchage.', 'act-cereales': 'Céréales locales.', 'act-elevage': 'Élevage.', 'act-aviculture': 'Aviculture.',
+    'act-maraichage': 'Maraîchage.', 'act-fruits': 'Fruits et légumes.', 'act-cereales': 'Céréales locales.', 'act-elevage': 'Élevage.', 'act-aviculture': 'Aviculture.',
     'act-pisciculture': 'Pisciculture.', 'act-apiculture': 'Apiculture.', 'act-transformation': 'Transformation.',
     'acc-mandat': 'Première case : le mandat. Vous donnez à XAMLE AGRI le droit de faire, en votre nom, les démarches de formalisation auprès des administrations. Vous certifiez que vos informations et vos documents sont exacts.',
     'acc-donnees': 'Deuxième case : vos données personnelles. Vous acceptez que XAMLE AGRI utilise votre identité, votre téléphone, votre adresse et les photos de vos pièces seulement pour ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles.',

@@ -19,6 +19,7 @@ window.XAMLE_DATA = {
     ],
     "filieres": [
         "Maraîchage",
+        "Fruits et légumes",
         "Céréales locales",
         "Élevage",
         "Aviculture",
