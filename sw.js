@@ -1,6 +1,7 @@
 /* XAMLE AGRI — service worker : installation et fonctionnement hors connexion.
  * Changez VERSION à chaque mise à jour pour forcer le rafraîchissement du cache. */
-var VERSION = 'xamle-v20261215g';
+var VERSION = 'xamle-v20261215h';
+var LOGOS = 'xamle-logos-v1';
 var CORE = [
   './', './index.html', './code.html', './profil.html', './app.html', './manifest.webmanifest',
   './assets/app.css', './assets/app.js', './assets/remote.js', './assets/auth.js', './assets/store.js', './assets/data.js', './assets/otp.js',
@@ -17,7 +18,7 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== VERSION && k !== LOGOS; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -25,6 +26,16 @@ self.addEventListener('activate', function (e) {
 // Fichiers statiques : cache d'abord (rapide), mis à jour en arrière-plan.
 self.addEventListener('fetch', function (e) {
   var req = e.request;
+  // Logos officiels des SAE (sites externes) : gardés en cache pour le hors connexion.
+  if (req.method === 'GET' && req.destination === 'image' && new URL(req.url).origin !== location.origin) {
+    e.respondWith(caches.open(LOGOS).then(function (c) {
+      return c.match(req.url).then(function (cached) {
+        var network = fetch(req).then(function (res) { if (res.ok || res.type === 'opaque') c.put(req.url, res.clone()); return res; }).catch(function () { return cached; });
+        return cached || network;
+      });
+    }));
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   var url = new URL(req.url);
   var key = url.origin + url.pathname; // ignore ?v=... pour le cache

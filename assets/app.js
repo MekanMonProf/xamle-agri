@@ -1793,6 +1793,35 @@
   /* ---------- Mon dossier (après la formalisation) ---------- */
   var SAE_ICONS = { FORMALISATION: 'landmark', FINANCEMENT: 'hand-coins', ENCADREMENT: 'graduation-cap', NORMES_EXPORT: 'ship', FONCIER_IMPOTS: 'map' };
   var SAE_COLORS = { FORMALISATION: 'bg-xamle-blueLight text-xamle-blue', FINANCEMENT: 'bg-amber-100 text-amber-800', ENCADREMENT: 'bg-xamle-greenPale text-xamle-green', NORMES_EXPORT: 'bg-sky-100 text-sky-800', FONCIER_IMPOTS: 'bg-orange-100 text-orange-800' };
+  var SAE_LOGOS = {
+    'APIX': 'https://investinsenegal.sn/wp-content/uploads/2024/01/APIX_New-LOGO.svg',
+    'DER/FJ': 'https://www.der.sn/wp-content/uploads/2023/04/Logo-DERFJ.png',
+    'ASEPEX': 'https://www.asepex.sn/wp-content/uploads/2024/10/logo_asepex.png',
+    'ITA': 'https://ita.sn/wp-content/uploads/2025/07/itaPlan-de-travail-1.png',
+    'SEMIG': 'https://www.semig.sn/wp-content/uploads/2023/05/LOGO-SEMIG-AUTHENTIQUE.png',
+    'ANIDA': 'https://www.anida.sn/wp-content/uploads/2025/10/Logo-Horizontal-Jpeg.jpg',
+    'FNDASP': 'https://fndasp.sn/wp-content/uploads/2024/05/LOGO_FNDASP-242x300.png',
+    'BMN': 'https://www.bmn.sn/wp-content/uploads/2022/04/Logo_bureau_mise-a-niveau-mini-1.png',
+    'DGID / DOUANES': 'https://www.dgid.sn/assets/logos/logo-dgid-officiel.png',
+    'ANA': 'https://www.ana.sn/wp-content/uploads/2026/07/cropped-Logo-ANA-scaled-1-150x150-1.png',
+    'UNAPPP': 'https://ppp.gouv.sn/sites/default/files/Logo%20UNAPPP-siteweb_Plan%20de%20travail%201.png',
+    'Sénégal Numérique': 'https://senegalnumeriquesa.sn/sites/default/files/Images/logo-senum.png'
+  };
+  // Logo officiel si disponible, sinon (ou si le lien casse) l'icône colorée habituelle.
+  function saeBadge(sa, box) {
+    var col = SAE_COLORS[sa.category] || 'bg-xamle-greenPale text-xamle-green';
+    var icon = '<i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i>';
+    var fb = '<span class="' + box + ' rounded-xl flex items-center justify-center shrink-0 ' + col + '">' + icon + '</span>';
+    var u = SAE_LOGOS[sa.acronym];
+    if (!u) return fb;
+    return '<span class="' + box + ' rounded-xl flex items-center justify-center shrink-0 bg-white border border-slate-200 p-1 overflow-hidden" data-fb="' + esc(fb) + '">' +
+      '<img src="' + u + '" alt="Logo ' + esc(sa.acronym) + '" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-full object-contain" onerror="saeLogoFail(this)"></span>';
+  }
+  function saeLogoFail(img) {
+    var box = img.parentNode; if (!box || !box.dataset.fb) return;
+    box.outerHTML = box.dataset.fb;
+    if (window.lucide) lucide.createIcons();
+  }
   var OPP_ICONS = { Subvention: 'hand-coins', Programme: 'sprout', Concours: 'trophy', Incubation: 'graduation-cap', Formation: 'graduation-cap', Prêt: 'landmark' };
   function openMyFolder() { openSimpleView('dossier'); }
   function renderMyFolder() {
@@ -1812,16 +1841,16 @@
       '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="building-2" class="w-5 h-5 text-xamle-green"></i>Structures d\'accompagnement (SAE)</h2>' +
         '<div class="grid grid-cols-3 gap-2">' + saeData.map(function (sa) {
           return '<button type="button" onclick="openSae(\'' + sa.id + '\')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border border-slate-200 bg-white hover:border-xamle-green">' +
-            '<span class="w-12 h-12 rounded-xl flex items-center justify-center ' + (SAE_COLORS[sa.category] || 'bg-xamle-greenPale text-xamle-green') + '"><i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i></span>' +
+            saeBadge(sa, 'w-full h-12') +
             '<span class="text-[11.5px] font-extrabold text-center leading-tight">' + esc(sa.acronym) + '</span></button>';
-        }).join('') + '</div></div>' +
+        }).join('') + '</div><p class="text-[10.5px] text-slate-500 leading-snug">Structures publiques d\'accompagnement — logos affichés à titre d\'information.</p></div>' +
       '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="handshake" class="w-5 h-5 text-xamle-green"></i>Offres des partenaires (PTF)</h2>' +
         oppCards() + '</div>' +
     '</div>';
   }
   function openSae(id) {
     var sa = saeData.filter(function (x) { return x.id === id; })[0]; if (!sa) return;
-    openModal('<div class="space-y-3"><div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ' + (SAE_COLORS[sa.category] || '') + '"><i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i></span>' +
+    openModal('<div class="space-y-3"><div class="flex items-center gap-3">' + saeBadge(sa, (SAE_LOGOS[sa.acronym] ? 'w-24' : 'w-12') + ' h-12') +
       '<span class="flex-1"><span class="block text-[17px] font-extrabold">' + esc(sa.acronym) + '</span><span class="block text-[12px] text-slate-600">' + esc(sa.name) + '</span></span>' + closeBtn() + '</div>' +
       (sa.tag ? '<span class="pill bg-xamle-greenPale text-xamle-green">' + esc(sa.tag) + '</span>' : '') +
       '<p class="text-[13.5px]">' + esc(sa.desc) + '</p>' +
@@ -2605,7 +2634,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
