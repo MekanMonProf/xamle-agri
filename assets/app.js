@@ -1971,13 +1971,13 @@
     return s2;
   }
   function sellItem(s2, cat) { if (!s2.items[cat]) s2.items[cat] = { qty: 100, price: 300 }; return s2.items[cat]; }
-  // Choix multiple : toucher une image ajoute ou retire le produit
+  // Choix unique : une offre = un produit. Toucher l'image choisit le produit et ouvre l'appareil photo
   function sellToggle(cat) {
     var s2 = sellState(); if (!s2) return;
-    var i = s2.cats.indexOf(cat);
-    if (i >= 0) s2.cats.splice(i, 1); else { s2.cats.push(cat); sellItem(s2, cat); }
+    if (s2.cats[0] !== cat) s2.photo = null;   // nouveau produit : nouvelle photo
+    s2.cats = [cat]; sellItem(s2, cat);
     renderSell(); afterRender();
-    if (i < 0 && isSimple()) speak(actAudioId(cat));
+    var cam = $('sell-photo'); if (cam && !s2.photo) cam.click();
   }
   function sellSet(k, v, cat) {
     var s2 = sellState(); if (!s2) return;
@@ -2158,7 +2158,7 @@
     var s2 = appState.simpleSell; if (!s2) return;
     if (dir < 0 && s2.step === 1) { stopAudio(); appState.simpleSell = null; return isSimple() ? openMarket() : switchTab('accueil'); }
     sellState();
-    if (dir > 0 && s2.step === 1 && !s2.cats.length) return showToast('Touchez l\'image d\'au moins un produit.');
+    if (dir > 0 && s2.step === 1 && !s2.cats.length) return showToast('Touchez l\'image de votre produit.');
     stopAudio(); s2.step += dir; $('main-content').scrollTop = 0; renderSell(); afterRender();
     if (s2.step <= 4) autoSpeak();   // version simple : la question est lue, puis le bouton vert à toucher
   }
@@ -2287,7 +2287,6 @@
     }
     var body = '';
     if (s2.step === 1) body = '<div class="card space-y-3">' + qTitle('shopping-basket', 'Que voulez-vous vendre ?', 'v-produit') +
-      '<p class="text-[12.5px] text-slate-600 -mt-1">Vous pouvez choisir plusieurs produits.</p>' +
       '<div class="grid grid-cols-3 gap-2">' + ACTIVITES.map(function (a) {
         var on = s2.cats.indexOf(a[0]) >= 0;
         return '<button type="button" aria-pressed="' + on + '" onclick="sellToggle(\'' + a[0].replace(/'/g, "\\'") + '\')" class="relative flex flex-col items-center gap-1.5 p-2 pt-2.5 rounded-2xl border-2 transition ' + (on ? 'border-xamle-green bg-xamle-greenPale' : 'border-slate-200 bg-white') + '">' +
@@ -2295,7 +2294,7 @@
           '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>' +
           '<span class="text-[11.5px] font-bold text-center leading-tight">' + a[0] + '</span></button>';
       }).join('') + '</div>' +
-      (s2.cats.length ? '<p class="text-[13px] font-bold text-xamle-green">' + s2.cats.length + ' produit' + (s2.cats.length > 1 ? 's' : '') + ' choisi' + (s2.cats.length > 1 ? 's' : '') + ' : ' + s2.cats.map(esc).join(', ') + '</p>' : '') + '</div>' +
+      '</div>' +
       '<input type="file" id="sell-photo" accept="image/*" capture="environment" class="hidden" onchange="sellPhoto(this)">' +
       '<input type="file" id="sell-video" accept="video/*" capture="environment" class="hidden" onchange="sellVideoPick(this)">' +
       (s2.cats.length ? mediaBlock(s2) : '');
