@@ -492,7 +492,7 @@
     'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
     'h-dossier': 'Mon dossier : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
-    'h-vendre': 'Marché : vendez votre récolte aux acheteurs et voyez vos offres.',
+    'h-vendre': 'Marché : voici les offres des autres vendeurs. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
     'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
     'h-aide': 'Orientation : les appels à candidature, et un service d\'assistance payant pour remplir votre demande.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
@@ -1757,7 +1757,7 @@
   function renderSimpleHome() {
     if (appState.simpleSell) return renderSell();
     var v = appState.simpleView;
-    if (v === 'offres') return renderMyOffers();
+    if (v === 'offres') { if (isSimple()) { appState.simpleView = 'marche'; appState.marketTab = 'mes'; return renderMarket(); } return renderMyOffers(); }
     if (v === 'marche') return renderMarket();
     if (v === 'dossier') return renderMyFolder();
     if (v === 'aide') return renderAide();
@@ -2269,17 +2269,27 @@
       if (appState.simpleView === 'marche') { renderMarket(); afterRender(); }
     }).catch(function () {});
   }
-  function openMarket() { stopAudio(); appState.simpleSell = null; appState.simpleView = 'marche'; $('main-content').scrollTop = 0; renderMarket(); afterRender(); refreshMarket(); }
+  function openMarket(tab) { stopAudio(); appState.simpleSell = null; appState.confirmRemove = null; appState.simpleView = 'marche'; appState.marketTab = tab || (pendingReceived().length ? 'mes' : 'autres'); $('main-content').scrollTop = 0; renderMarket(); afterRender(); refreshMarket(); }
+  function setMarketTab(t) { stopAudio(); appState.marketTab = t; appState.confirmRemove = null; $('main-content').scrollTop = 0; renderMarket(); afterRender(); }
+  // Rafraîchit l'écran où se trouvent « Mes offres » (onglet du Marché en version simple, écran à part sinon)
+  function refreshOffersView() { if (isSimple() && appState.simpleView === 'marche') renderMarket(); else renderMyOffers(); afterRender(); }
   function phoneLink(t) { var n = String(t || '').replace(/[^0-9+]/g, ''); if (n && n[0] !== '+' && n.length === 9) n = '+221' + n; return n; }
   function renderMarket() {
     var mine = (appState.publishedProducts || []).length, others = otherOffers();
-    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Marché', 'h-vendre') +
-      '<div class="grid grid-cols-2 gap-2.5">' +
-        '<button type="button" onclick="startSell()" class="flex flex-col items-center gap-2 p-4 rounded-3xl bg-xamle-green text-white"><span class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center"><i data-lucide="circle-plus" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Nouvelle offre</span><span class="text-[11.5px] opacity-90 -mt-1.5">Vendre un produit</span></button>' +
-        '<button type="button" onclick="' + (mine ? 'showMyOffers()' : 'startSell()') + '" class="relative flex flex-col items-center gap-2 p-4 rounded-3xl bg-xamle-blue text-white"><span class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center"><i data-lucide="package" class="w-8 h-8"></i></span><span class="text-[15px] font-extrabold">Mes offres</span><span class="text-[11.5px] opacity-90 -mt-1.5">' + (mine ? mine + ' en ligne' : 'Aucune pour l\'instant') + '</span>' + (pendingReceived().length ? '<span class="absolute -top-2 -right-2 min-w-[28px] h-7 px-2 rounded-full bg-red-600 text-white text-[13px] font-extrabold flex items-center justify-center ring-2 ring-white">' + pendingReceived().length + '</span>' : '') + '</button>' +
-      '</div>' +
+    $('main-content').innerHTML = '<div class="space-y-3.5 flex flex-col" style="min-height:100%">' + simpleBack('Marché', 'h-vendre') +
+      (function () {
+        var tab = appState.marketTab === 'mes' ? 'mes' : 'autres', pend = pendingReceived().length;
+        var t = function (id, icon, label, extra) {
+          var on = tab === id;
+          return '<button type="button" onclick="setMarketTab(\'' + id + '\')" aria-pressed="' + on + '" class="relative flex flex-col items-center gap-1 py-3 rounded-2xl ' + (on ? (id === 'mes' ? 'bg-xamle-blue' : 'bg-xamle-green') + ' text-white' : (id === 'mes' ? 'text-xamle-blue' : 'text-xamle-green')) + '"><i data-lucide="' + icon + '" class="w-7 h-7"></i><span class="text-[14.5px] font-extrabold">' + label + '</span>' + (extra || '') + '</button>';
+        };
+        return '<div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-3xl bg-white border-2 border-slate-200">' +
+          t('autres', 'store', 'Offres des autres') +
+          t('mes', 'package', 'Mes offres' + (mine ? ' (' + mine + ')' : ''), pend ? '<span class="absolute top-1.5 right-2 min-w-[26px] h-[26px] px-1.5 rounded-full bg-red-600 text-white text-[13px] font-extrabold flex items-center justify-center">' + pend + '</span>' : '') +
+        '</div>';
+      })() +
+      (appState.marketTab === 'mes' ? myOfferCards() : (
       myInterestsBlock() +
-      '<h2 class="flex items-center gap-2 text-[15px] font-extrabold pt-1"><i data-lucide="store" class="w-5 h-5 text-xamle-green"></i>Les offres des autres vendeurs</h2>' +
       (others.length ? others.map(function (o) {
         var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
         return '<div class="card !p-3 space-y-2.5">' +
@@ -2297,7 +2307,8 @@
             return '<button type="button" onclick="openInterest(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-xamle-green text-white text-[15px] font-bold"><i data-lucide="hand" class="w-5 h-5"></i>Je suis intéressé</button>';
           })() +
         '</div>';
-      }).join('') : '<p class="text-[13px] text-slate-500 card">Pas encore d\'offre d\'autres vendeurs. Elles apparaîtront ici dès qu\'ils publieront.</p>') +
+      }).join('') : '<p class="text-[13px] text-slate-500 card">Pas encore d\'offre d\'autres vendeurs. Elles apparaîtront ici dès qu\'ils publieront.</p>'))) +
+      sellFab() +
     '</div>';
   }
   function bigStepper(k, value, unit, step) {
@@ -2327,7 +2338,7 @@
         '<p class="text-[19px] font-extrabold">' + ((s2.published || 1) > 1 ? s2.published + ' offres publiées !' : 'Offre publiée !') + '</p><p class="text-[13.5px] opacity-90">Les acheteurs et les autres vendeurs peuvent la voir dans le Marché.</p>' +
         '<div class="flex justify-center">' + sayBtn('v-publie') + '</div></div>' +
         '<button type="button" onclick="showMyOffers()" class="btn-primary w-full gap-2"><i data-lucide="shopping-basket" class="w-5 h-5"></i>Voir mes offres</button>' +
-        '<button type="button" onclick="' + (isSimple() ? 'openMarket()' : 'sellDone()') + '" class="btn-outline w-full gap-2"><i data-lucide="store" class="w-5 h-5"></i>Retour au marché</button></div>';
+        '<button type="button" onclick="' + (isSimple() ? 'openMarket(\'autres\')' : 'sellDone()') + '" class="btn-outline w-full gap-2"><i data-lucide="store" class="w-5 h-5"></i>Retour au marché</button></div>';
       return;
     }
     var body = '';
@@ -2382,13 +2393,14 @@
   /* Mes offres : ce que la personne a mis en vente */
   function openSales() {
     stopAudio();
-    if (!(appState.publishedProducts || []).length) return startSell();
+    if (!(appState.publishedProducts || []).length) return isSimple() ? openMarket('mes') : startSell();
+    if (isSimple()) return openMarket('mes');
     appState.simpleView = 'offres'; appState.confirmRemove = null;
     $('main-content').scrollTop = 0; renderMyOffers(); afterRender();
   }
   function showMyOffers() { stopAudio(); appState.simpleSell = null; openSales(); }
   function closeOffers() { stopAudio(); appState.confirmRemove = null; if (isSimple()) return openMarket(); appState.simpleView = null; switchTab('accueil'); }
-  function askRemoveOffer(id) { appState.confirmRemove = id; renderMyOffers(); afterRender(); }
+  function askRemoveOffer(id) { appState.confirmRemove = id; refreshOffersView(); }
   function removeOffer(id) {
     var gone = (appState.publishedProducts || []).filter(function (x) { return x.id === id; })[0];
     if (gone && gone.remote && window.XamleRemote && window.XamleRemote.removeOffer) window.XamleRemote.removeOffer(gone.remote.id, gone.remote.jeton).catch(function () {});
@@ -2396,7 +2408,8 @@
     productsData = productsData.filter(function (x) { return x.id !== id; });
     mediaDel(id);
     appState.confirmRemove = null; saveNow(); stopAudio();
-    if (!appState.publishedProducts.length) { if (isSimple()) openMarket(); else { appState.simpleView = null; switchTab('accueil'); } }
+    if (isSimple()) refreshOffersView();
+    else if (!appState.publishedProducts.length) { appState.simpleView = null; switchTab('accueil'); }
     else { renderMyOffers(); afterRender(); }
     showToast('Offre retirée.');
   }
@@ -2539,7 +2552,7 @@
     if (!o || !o.remote || !relOk()) return;
     window.XamleRemote.answerDemand(demandId, o.remote.jeton, ok).then(function (r) {
       (appState.demandesRecues || []).forEach(function (x) { if (x.id === demandId) { x.statut = r.statut; x.acheteur_tel = r.acheteur_tel; } });
-      saveNow(); renderMyOffers(); afterRender();
+      saveNow(); refreshOffersView();
       showToast(ok ? 'Demande acceptée : vous pouvez appeler l\'acheteur.' : 'Demande refusée.');
     }).catch(function () { showToast('Réponse impossible : vérifiez la connexion.'); });
   }
@@ -2585,11 +2598,11 @@
   setInterval(syncRelations, 15000);
   setTimeout(syncRelations, 2500);
 
-  function renderMyOffers() {
+  function myOfferCards() {
     var list = appState.publishedProducts || [];
-    $('main-content').innerHTML = '<div class="space-y-3.5">' +
-      '<div class="flex items-center gap-2"><button type="button" onclick="closeOffers()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-        '<h1 class="flex-1 text-[17px] font-extrabold">Mes offres <span class="text-slate-500 font-bold">(' + list.length + ')</span></h1>' + sayBtn('o-titre') + '</div>' +
+    if (!list.length) return '<div class="card text-center space-y-2 !py-6"><span class="mx-auto w-14 h-14 rounded-2xl bg-xamle-blueLight text-xamle-blue flex items-center justify-center"><i data-lucide="package" class="w-8 h-8"></i></span>' +
+      '<p class="text-[14.5px] font-bold">Vous n\'avez pas encore d\'offre.</p><p class="text-[13px] text-slate-600">Touchez le bouton vert « Vendre » en bas pour mettre un produit en vente.</p></div>';
+    return (isSimple() ? '<div class="flex items-center gap-2"><p class="flex-1 text-[13px] text-slate-600">Quand un produit est vendu, touchez « Retirer ».</p>' + sayBtn('o-titre') + '</div>' : '') +
       list.map(function (o) {
         var asking = appState.confirmRemove === o.id;
         var say = o.title + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' kilos, à ' + Number(o.price).toLocaleString('fr-FR') + ' francs le kilo.';
@@ -2606,7 +2619,19 @@
                 '<button type="button" onclick="removeOffer(\'' + o.id + '\')" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-2xl bg-red-700 text-white font-bold"><i data-lucide="trash-2" class="w-4 h-4"></i>Oui, retirer</button></div></div>'
             : '<button type="button" onclick="askRemoveOffer(\'' + o.id + '\')" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-2xl border border-slate-300 bg-white text-slate-700 font-bold text-[14px]"><i data-lucide="circle-check-big" class="w-5 h-5"></i>Vendu ? Retirer l\'offre</button>') +
         '</div>';
-      }).join('') +
+      }).join('');
+  }
+  // Bouton flottant « + Vendre » (reste visible en bas pendant le défilement)
+  function sellFab() {
+    return '<div class="sticky bottom-3 z-30 flex justify-end pointer-events-none pt-2" style="margin-top:auto;margin-bottom:-84px">' +
+      '<button type="button" onclick="startSell()" class="pointer-events-auto inline-flex items-center gap-2 h-[58px] pl-4 pr-6 rounded-full bg-xamle-green text-white text-[17px] font-extrabold ring-4 ring-white shadow-xl' + (appState.marketTab !== 'mes' || (appState.publishedProducts || []).length ? '' : ' cta-pulse') + '"><i data-lucide="plus" class="w-7 h-7"></i>Vendre</button></div>';
+  }
+  function renderMyOffers() {
+    var list = appState.publishedProducts || [];
+    $('main-content').innerHTML = '<div class="space-y-3.5">' +
+      '<div class="flex items-center gap-2"><button type="button" onclick="closeOffers()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
+        '<h1 class="flex-1 text-[17px] font-extrabold">Mes offres <span class="text-slate-500 font-bold">(' + list.length + ')</span></h1>' + sayBtn('o-titre') + '</div>' +
+      myOfferCards() +
       '<button type="button" onclick="startSell()" class="btn-primary w-full gap-2"><i data-lucide="plus" class="w-5 h-5"></i>Vendre un autre produit</button>' +
     '</div>';
   }
@@ -2634,7 +2659,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
