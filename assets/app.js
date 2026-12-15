@@ -53,7 +53,7 @@
     clearTimeout(saveTimer); saveTimer = null;
     var copy = {};
     Object.keys(appState).forEach(function (k) {
-      if (['currentTab', 'openGuide', 'openDossier', 'simpleView', 'confirmRemove'].indexOf(k) === -1) copy[k] = appState[k];
+      if (['currentTab', 'openGuide', 'openDossier', 'simpleView', 'confirmRemove', 'confirmCancel'].indexOf(k) === -1) copy[k] = appState[k];
     });
     Store.set({ state: copy });
   }
@@ -2381,7 +2381,8 @@
   var INT_STATUT = {
     EN_ATTENTE: ['En attente', 'bg-amber-100 text-amber-900', 'hourglass'],
     ACCEPTEE: ['Acceptée', 'bg-xamle-greenPale text-xamle-green', 'circle-check'],
-    REFUSEE: ['Refusée', 'bg-slate-100 text-slate-600', 'circle-x']
+    REFUSEE: ['Refusée', 'bg-slate-100 text-slate-600', 'circle-x'],
+    RETIREE: ['Offre retirée', 'bg-slate-100 text-slate-600', 'circle-slash']
   };
   function relOk() { return !!(window.XamleRemote && window.XamleRemote.markInterest); }
   function myInterest(offerId) { return (appState.mesInterets || []).filter(function (x) { return x.offre.id === offerId; })[0]; }
@@ -2465,9 +2466,23 @@
             '<span class="flex-1 min-w-0"><span class="block text-[15px] font-extrabold leading-tight">' + esc(x.offre.title) + ' · ' + Number(x.quantite).toLocaleString('fr-FR') + ' ' + esc(unit) + '</span>' +
             '<span class="block text-[12px] text-slate-600 truncate">' + esc(x.vendeur || x.offre.seller || '') + '</span></span>' +
             '<span class="pill ' + st[1] + ' shrink-0 inline-flex items-center gap-1"><i data-lucide="' + st[2] + '" class="w-3.5 h-3.5"></i>' + st[0] + '</span></div>' +
-          (x.statut === 'ACCEPTEE' ? contactButtons(x.telephone) : x.statut === 'EN_ATTENTE' ? '<p class="text-[12px] text-slate-500">Le vendeur n\'a pas encore répondu.</p>' : '') +
+          (x.statut === 'ACCEPTEE' ? contactButtons(x.telephone) : x.statut === 'EN_ATTENTE' ? '<p class="text-[12px] text-slate-500">Le vendeur n\'a pas encore répondu.</p>' : x.statut === 'RETIREE' ? '<p class="text-[12px] text-slate-500">Le vendeur a retiré cette offre.</p>' : '') +
+          (appState.confirmCancel === x.id
+            ? '<div class="p-2.5 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-[13px] font-bold text-red-800">' + (x.statut === 'EN_ATTENTE' ? 'Annuler cette demande ?' : 'Retirer de la liste ?') + '</p><div class="grid grid-cols-2 gap-2">' +
+                '<button type="button" onclick="askCancelInterest(null)" class="btn-outline !min-h-[44px]">Non</button>' +
+                '<button type="button" onclick="cancelInterest(\'' + x.id + '\')" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-2xl bg-red-700 text-white font-bold"><i data-lucide="trash-2" class="w-4 h-4"></i>Oui</button></div></div>'
+            : '<button type="button" onclick="askCancelInterest(\'' + x.id + '\')" class="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl border border-slate-300 bg-white text-slate-700 text-[13px] font-bold"><i data-lucide="' + (x.statut === 'EN_ATTENTE' ? 'x' : 'trash-2') + '" class="w-4 h-4"></i>' + (x.statut === 'EN_ATTENTE' ? 'Annuler ma demande' : 'Retirer de la liste') + '</button>') +
         '</div>';
       }).join('');
+  }
+
+  function askCancelInterest(id) { appState.confirmCancel = id; renderMarket(); afterRender(); }
+  function cancelInterest(id) {
+    var x = (appState.mesInterets || []).filter(function (i) { return i.id === id; })[0];
+    if (x && x.statut === 'EN_ATTENTE' && relOk() && window.XamleRemote.cancelInterest) window.XamleRemote.cancelInterest(x.id, x.jeton).catch(function () {});
+    appState.mesInterets = (appState.mesInterets || []).filter(function (i) { return i.id !== id; });
+    appState.confirmCancel = null; saveNow(); renderMarket(); afterRender();
+    showToast(x && x.statut === 'EN_ATTENTE' ? 'Demande annulée.' : 'Demande retirée de la liste.');
   }
 
   // ---------- Côté vendeur ----------
@@ -2510,7 +2525,8 @@
     relSyncing = true;
     var jobs = [];
     if (mine.length) jobs.push(window.XamleRemote.followInterests(mine.map(function (x) { return { id: x.id, jeton: x.jeton }; })).then(function (rows) {
-      var accepted = false;
+      var accepted = false, got = rows.map(function (r) { return r.id; });
+      mine.forEach(function (x) { if (got.indexOf(x.id) < 0) x.statut = 'RETIREE'; });   // offre retirée : la demande a disparu avec elle
       rows.forEach(function (r) {
         (appState.mesInterets || []).forEach(function (x) {
           if (x.id === r.id && x.statut !== r.statut) { x.statut = r.statut; x.vendeur = r.vendeur; x.telephone = r.telephone; if (r.statut === 'ACCEPTEE') accepted = true; }
@@ -2589,7 +2605,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 

@@ -110,9 +110,10 @@
   function markInterest(i) { return rpc('marquer_interet', { i: i }); }
   function followInterests(list) { return rpc('suivre_interets', { ids: list }); }
   function receivedDemands(offres) { return rpc('demandes_recues', { offres: offres }); }
+  function cancelInterest(id, jeton) { return rpc('annuler_interet', { p_id: id, p_jeton: jeton }); }
   function answerDemand(id, offreJeton, ok) { return rpc('repondre_interet', { p_id: id, p_offre_jeton: offreJeton, p_accepte: ok }); }
 
   window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, cached: cached,
     submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer,
-    markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand };
+    markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand, cancelInterest: cancelInterest };
 })();

@@ -117,3 +117,13 @@ grant execute on function public.marquer_interet(jsonb)                to anon, 
 grant execute on function public.suivre_interets(jsonb)                to anon, authenticated;
 grant execute on function public.demandes_recues(jsonb)                to anon, authenticated;
 grant execute on function public.repondre_interet(uuid, uuid, boolean) to anon, authenticated;
+
+-- 5. L'acheteur annule sa demande (avec son jeton)
+create or replace function public.annuler_interet(p_id uuid, p_jeton uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.interets where id = p_id and jeton = p_jeton;
+  return found;
+end; $$;
+revoke all on function public.annuler_interet(uuid, uuid) from public;
+grant execute on function public.annuler_interet(uuid, uuid) to anon, authenticated;
