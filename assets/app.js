@@ -1750,7 +1750,7 @@
       '<button type="button" onclick="' + onclick + '" class="flex flex-col w-full text-left">' +
         '<span class="block relative flex-1 min-h-[96px]"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="absolute inset-0 w-full h-full object-cover">' +
           '<span class="absolute left-3 bottom-[-26px] w-14 h-14 rounded-2xl bg-xamle-green text-white flex items-center justify-center ring-4 ring-white"><i data-lucide="' + icon + '" class="w-7 h-7"></i></span></span>' +
-        '<span class="block px-3 pt-8 pb-3.5"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
+        '<span class="block px-3 pt-8 pb-3 h-[106px] shrink-0 overflow-hidden"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
       '</button><span class="absolute right-2 top-2">' + sayBtn(audioId) + '</span></div>';
   }
 
