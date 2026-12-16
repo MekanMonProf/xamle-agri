@@ -248,14 +248,14 @@
   // Carte pilier : photo + libellé (images dans assets/img/)
   function pillar(tab, img, title, sub) {
     return '<button type="button" onclick="switchTab(\'' + tab + '\')" class="pillar-card group">' +
-      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
+      '<span class="block overflow-hidden rounded-xl"><img src="assets/img/' + img + '.jpg?v=20261216g" alt="" class="w-full aspect-[4/3] object-cover transition duration-300 group-hover:scale-105"></span>' +
       '<span class="pillar-label">' + title + '</span></button>';
   }
 
   // Bandeau photo en haut d'un onglet
   function banner(img, title, sub) {
     return '<div class="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-xamle-green to-[#24595A]">' +
-      '<img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
+      '<img src="assets/img/' + img + '.jpg?v=20261216g" alt="" class="absolute right-0 top-0 h-full w-[58%] object-cover object-[center_20%]" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 45%);mask-image:linear-gradient(to right,transparent,#000 45%)">' +
       '<div class="relative h-full w-[62%] p-3.5 flex flex-col justify-end text-white"><h1 class="text-[18px] font-extrabold leading-tight">' + title + '</h1><p class="text-[12.5px] text-white/90 leading-snug mt-0.5">' + sub + '</p></div></div>';
   }
 
@@ -1748,9 +1748,8 @@
   function simpleTile(onclick, img, icon, label, audioId, badge) {
     return '<div class="relative rounded-3xl overflow-hidden bg-white border-2 border-slate-200 shadow-sm min-h-0 flex">' +
       '<button type="button" onclick="' + onclick + '" class="flex flex-col w-full text-left">' +
-        '<span class="block relative flex-1 min-h-[96px]"><img src="assets/img/' + img + '.jpg?v=20261130c" alt="" class="absolute inset-0 w-full h-full object-cover">' +
-          '<span class="absolute left-3 bottom-[-26px] w-14 h-14 rounded-2xl bg-xamle-green text-white flex items-center justify-center ring-4 ring-white"><i data-lucide="' + icon + '" class="w-7 h-7"></i></span></span>' +
-        '<span class="block px-3 pt-8 pb-3 h-[106px] shrink-0 overflow-hidden"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
+        '<span class="block relative flex-1 min-h-[96px]"><img src="assets/img/' + img + '.jpg?v=20261216g" alt="" class="absolute inset-0 w-full h-full object-cover"></span>' +
+        '<span class="block px-3 pt-3 pb-3 h-[80px] shrink-0 overflow-hidden"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
       '</button><span class="absolute right-2 top-2">' + sayBtn(audioId) + '</span></div>';
   }
 
