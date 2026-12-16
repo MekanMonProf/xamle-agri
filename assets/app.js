@@ -1844,8 +1844,14 @@
             saeBadge(sa, 'w-full h-12') +
             '<span class="text-[11.5px] font-extrabold text-center leading-tight">' + esc(sa.acronym) + '</span></button>';
         }).join('') + '</div><p class="text-[10.5px] text-slate-500 leading-snug">Structures publiques d\'accompagnement — logos affichés à titre d\'information.</p></div>' +
-      '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="handshake" class="w-5 h-5 text-xamle-green"></i>Offres des partenaires (PTF)</h2>' +
-        oppCards() + '</div>' +
+      (function () {
+        var nOpen = oppData.filter(function (o) { return o.status !== 'Clôturé'; }).length;
+        return '<button type="button" onclick="openAide()" class="card w-full text-left flex items-center gap-3 hover:border-xamle-green">' +
+          '<span class="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="handshake" class="w-6 h-6"></i></span>' +
+          '<span class="flex-1 min-w-0"><span class="block text-[15px] font-bold">Offres des partenaires (PTF)</span>' +
+          '<span class="block text-[12.5px] text-slate-600">' + (nOpen ? nOpen + ' offre' + (nOpen > 1 ? 's' : '') + ' ouverte' + (nOpen > 1 ? 's' : '') + ' — demandez une aide dans Orientation' : 'Voir les aides dans Orientation') + '</span></span>' +
+          '<i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i></button>';
+      })() +
     '</div>';
   }
   function openSae(id) {
