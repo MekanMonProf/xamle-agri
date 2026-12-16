@@ -77,7 +77,7 @@
     $('cs-login').classList.add('hidden'); $('cs-app').classList.remove('hidden');
     $('cs-user').classList.remove('hidden'); $('cs-user').classList.add('flex');
     $('cs-email').textContent = session.email || '';
-    refresh(); if (typeof refreshRelations === 'function') setTimeout(refreshRelations, 300);
+    refresh(); setTimeout(function () { refreshRelations(); refreshAides(); }, 300);
   }
   function logout() { saveSession(null); dossiers = []; selected = null; showLogin(); }
 
@@ -302,12 +302,14 @@
   var REL_STATUT = { EN_ATTENTE: ['En attente', 'bg-amber-100 text-amber-900'], ACCEPTEE: ['Acceptée', 'bg-xamle-greenPale text-xamle-green'], REFUSEE: ['Refusée', 'bg-slate-100 text-slate-600'] };
   function setView(v) {
     view = v;
-    $('cs-tab-dossiers').classList.toggle('on', v === 'dossiers'); $('cs-tab-relations').classList.toggle('on', v === 'relations');
-    $('cs-dossiers-view').classList.toggle('hidden', v !== 'dossiers'); $('cs-relations').classList.toggle('hidden', v !== 'relations');
+    $('cs-tab-dossiers').classList.toggle('on', v === 'dossiers'); $('cs-tab-relations').classList.toggle('on', v === 'relations'); $('cs-tab-aides').classList.toggle('on', v === 'aides');
+    $('cs-dossiers-view').classList.toggle('hidden', v !== 'dossiers'); $('cs-relations').classList.toggle('hidden', v !== 'relations'); $('cs-aides').classList.toggle('hidden', v !== 'aides');
     if (v === 'relations') { relSig = null; renderRelations(); }
+    if (v === 'aides') { aideSig = null; renderAides(); }
   }
   $('cs-tab-dossiers').addEventListener('click', function () { setView('dossiers'); });
   $('cs-tab-relations').addEventListener('click', function () { setView('relations'); });
+  $('cs-tab-aides').addEventListener('click', function () { setView('aides'); });
   function refreshRelations() {
     if (!session) return;
     api('interets?select=*,stocks(produit,vendeur,region,telephone,prix,unite,demo)&order=cree_le.desc').then(function (rows) {
@@ -365,10 +367,105 @@
     });
     icons();
   }
+
+  // ---------- Demandes d'aide (Orientation) ----------
+  var aides = [], aideSig = null, aideOpen = null;
+  var AIDE_ETAPES = ['Demande reçue', 'Formulaire préparé', 'Relecture et signature avec le producteur', 'Dépôt auprès du partenaire', 'Réponse du partenaire'];
+  var AIDE_MSG = {
+    1: 'Bonjour {nom}, XAMLE AGRI a bien reçu votre demande pour « {aide} ». Votre conseiller vous appelle bientôt.',
+    2: 'Bonjour {nom}, le formulaire de votre demande « {aide} » est prêt. Nous vous appelons pour le relire ensemble.',
+    3: 'Bonjour {nom}, merci pour la relecture de votre demande « {aide} ». Nous la déposons auprès du partenaire.',
+    4: 'Bonjour {nom}, votre demande « {aide} » a été déposée auprès du partenaire. Nous vous prévenons dès sa réponse.',
+    5: 'Bonjour {nom}, le partenaire a répondu à votre demande « {aide} ». Ouvrez XAMLE AGRI ou appelez votre conseiller.'
+  };
+  function refreshAides() {
+    if (!session) return;
+    api('aides?select=id,numero,etape,opp_titre,opp_org,usage,nom,telephone,region,structure,activite,dossier_numero,note_conseiller,cree_le,maj_le&order=cree_le.desc').then(function (rows) {
+      aides = rows || [];
+      var nouv = aides.filter(function (a) { return a.etape === 1; }).length, badge = $('cs-aide-badge');
+      badge.textContent = nouv; badge.classList.toggle('hidden', !nouv); badge.classList.toggle('flex', !!nouv);
+      var sig = aides.map(function (a) { return a.id + a.maj_le; }).join('|');
+      if (view === 'aides' && sig !== aideSig && document.activeElement !== $('cs-aide-note')) { aideSig = sig; renderAides(); }
+    }).catch(function (e) {
+      if (view === 'aides') $('cs-aides').innerHTML = '<p class="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-red-700">' + esc(/aides|42P01|PGRST/.test(e.message) ? 'La table des demandes d\'aide n\'existe pas encore : lancez le script aides.sql dans Supabase.' : e.message) + '</p>';
+    });
+  }
+  function aideWa(a) {
+    var n = String(a.telephone || '').replace(/[^0-9]/g, ''); if (n.length === 9) n = '221' + n;
+    if (!n) return '';
+    var msg = (AIDE_MSG[a.etape] || '').replace('{nom}', (a.nom || '').split(' ')[0]).replace('{aide}', a.opp_titre || '');
+    return 'https://wa.me/' + n + '?text=' + encodeURIComponent(msg);
+  }
+  function renderAides() {
+    var n = function (f) { return aides.filter(f).length; };
+    $('cs-aides').innerHTML =
+      '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">' +
+        stat('hand-coins', 'Demandes d\'aide', aides.length, 'bg-slate-100 text-slate-700') +
+        stat('inbox', 'Nouvelles', n(function (a) { return a.etape === 1; }), 'bg-amber-100 text-amber-800') +
+        stat('send', 'Déposées chez le partenaire', n(function (a) { return a.etape >= 4; }), 'bg-xamle-blueLight text-xamle-blue') +
+        stat('circle-check', 'Réponse reçue', n(function (a) { return a.etape >= 5; }), 'bg-xamle-greenPale text-xamle-green') +
+      '</div>' +
+      '<div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">' +
+      (aides.length ? aides.map(function (a) {
+        var open = aideOpen === a.id, wa = aideWa(a);
+        return '<div class="p-4 space-y-3">' +
+          '<button type="button" data-aide-open="' + a.id + '" class="w-full text-left grid md:grid-cols-[1.4fr_1fr_auto] gap-3 items-start">' +
+            '<span><span class="block text-xs font-bold text-slate-400">' + esc(a.numero) + ' · ' + fmtDate(a.cree_le, true) + '</span>' +
+              '<span class="block font-extrabold">' + esc(a.opp_titre) + '</span><span class="block text-xs text-slate-600">' + esc(a.opp_org || '') + '</span></span>' +
+            '<span><span class="block font-bold">' + esc(a.nom || '—') + '</span><span class="block text-xs text-slate-600">' + esc([a.structure, a.region].filter(Boolean).join(' · ')) + '</span></span>' +
+            '<span class="pill ' + (a.etape >= 5 ? 'bg-xamle-greenPale text-xamle-green' : a.etape === 1 ? 'bg-amber-100 text-amber-900' : 'bg-xamle-blueLight text-xamle-blue') + '">' + a.etape + '/5 · ' + esc(AIDE_ETAPES[a.etape - 1]) + '</span>' +
+          '</button>' +
+          (open ?
+            '<div class="grid md:grid-cols-2 gap-4 pt-1">' +
+              '<div class="space-y-1.5 text-sm">' +
+                info('Activité', a.activite) + info('Dossier de formalisation', a.dossier_numero || 'pas encore envoyé') +
+                info('Utilisation prévue de l\'aide', a.usage || '—') +
+                '<div class="flex flex-wrap gap-1.5 pt-1">' + telLink(a.telephone, 'Appeler', 'bg-slate-100 text-slate-700') + '</div>' +
+              '</div>' +
+              '<div class="space-y-2">' +
+                '<ol class="space-y-1">' + AIDE_ETAPES.map(function (e, i) {
+                  var done = i < a.etape;
+                  return '<li class="flex items-center gap-2 text-sm ' + (done ? 'text-xamle-green font-bold' : 'text-slate-500') + '"><i data-lucide="' + (done ? 'circle-check' : 'circle') + '" class="w-4 h-4"></i>' + esc(e) + '</li>';
+                }).join('') + '</ol>' +
+                '<div class="flex flex-wrap gap-2">' +
+                  (a.etape > 1 ? '<button type="button" data-aide-step="' + a.id + '" data-to="' + (a.etape - 1) + '" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold">Revenir en arrière</button>' : '') +
+                  (a.etape < 5 ? '<button type="button" data-aide-step="' + a.id + '" data-to="' + (a.etape + 1) + '" class="px-3 py-2 rounded-lg bg-xamle-green text-white text-xs font-bold">Valider : ' + esc(AIDE_ETAPES[a.etape]) + '</button>' : '') +
+                  (wa ? '<a href="' + wa + '" target="_blank" rel="noopener" class="px-3 py-2 rounded-lg bg-[#25D366] text-white text-xs font-bold inline-flex items-center gap-1"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i>Prévenir sur WhatsApp</a>' : '') +
+                '</div>' +
+                '<textarea id="cs-aide-note" rows="2" class="w-full rounded-xl border border-slate-300 p-2 text-sm" placeholder="Message pour le producteur (s\'affiche dans son application)">' + esc(a.note_conseiller || '') + '</textarea>' +
+                '<button type="button" data-aide-note="' + a.id + '" class="px-3 py-2 rounded-lg border border-xamle-green text-xamle-green text-xs font-bold">Enregistrer le message</button>' +
+              '</div>' +
+            '</div>' : '') +
+        '</div>';
+      }).join('') : '<p class="p-5 text-sm text-slate-500">Aucune demande d\'aide pour l\'instant. Quand un producteur touche « Faire ma demande » dans Orientation, elle apparaît ici.</p>') +
+      '</div>' +
+      '<p class="text-xs text-slate-500">Chaque étape validée s\'affiche dans l\'application du producteur (mise à jour en quelques secondes).</p>';
+    var box = $('cs-aides');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-aide-open]'), function (b) {
+      b.addEventListener('click', function () { var id = b.getAttribute('data-aide-open'); aideOpen = aideOpen === id ? null : id; renderAides(); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-aide-step]'), function (b) {
+      b.addEventListener('click', function () {
+        var to = +b.getAttribute('data-to');
+        api('aides?id=eq.' + b.getAttribute('data-aide-step'), { method: 'PATCH', body: { etape: to }, prefer: 'return=minimal' })
+          .then(function () { toast('Étape enregistrée : ' + AIDE_ETAPES[to - 1].toLowerCase() + '.'); refreshAides(); })
+          .catch(function (e) { toast('Erreur : ' + e.message); });
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-aide-note]'), function (b) {
+      b.addEventListener('click', function () {
+        api('aides?id=eq.' + b.getAttribute('data-aide-note'), { method: 'PATCH', body: { note_conseiller: $('cs-aide-note').value.trim() || null }, prefer: 'return=minimal' })
+          .then(function () { toast('Message enregistré.'); $('cs-aide-note').blur(); aideSig = null; refreshAides(); })
+          .catch(function (e) { toast('Erreur : ' + e.message); });
+      });
+    });
+    icons();
+  }
   // ---------- Démarrage ----------
   try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
   if (session) showApp(); else showLogin();
   setInterval(function () { if (!document.hidden && document.activeElement !== $('cs-note')) refresh(); }, 4000);
   setInterval(function () { if (!document.hidden) refreshRelations(); }, 6000);
+  setInterval(function () { if (!document.hidden) refreshAides(); }, 6000);
   setView('dossiers'); if (session) refreshRelations();
 })();

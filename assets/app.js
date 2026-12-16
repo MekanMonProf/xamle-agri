@@ -1963,11 +1963,51 @@
     var dr = appState.aideDraft; if (!dr) return;
     if (!dr.consent) return showToast('Cochez la case « Votre accord ».');
     appState.aides = [{ id: 'aide-' + Date.now(), oppId: dr.oppId, usage: dr.usage, date: new Date().toISOString(), step: 1 }].concat(appState.aides || []);
-    appState.aideDraft = null; saveNow();
+    appState.aideDraft = null; saveNow(); syncAides();
     openSimpleView('aide');
     showToast('Demande envoyée ! Le conseiller vous appelle.');
     speak('aide-envoye');
   }
+  // Envoi des demandes d'aide à la base et suivi des étapes faites par le conseiller
+  var aideSending = false;
+  function aidePayload(r) {
+    var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || {}, d = appState.dossier || {};
+    return { opp_id: r.oppId, opp_titre: o.title || 'Aide', opp_org: o.org || '', usage: r.usage || oppObjet(o) || '',
+      nom: P.name || '', telephone: P.phone || '', region: P.region || '', structure: d.nom || appState.orgName || P.org || '',
+      activite: d.activite || (P.filieres || []).join(', '), dossier_numero: (d.remote && d.remote.numero) || '',
+      consentement: { accord: true, date: r.date } };
+  }
+  function syncAides() {
+    if (aideSending || !remoteOk() || !window.XamleRemote.submitAide) return;
+    var r = (appState.aides || []).filter(function (x) { return !x.remote; })[0]; if (!r) return;
+    aideSending = true;
+    window.XamleRemote.submitAide(aidePayload(r)).then(function (res) {
+      aideSending = false; r.remote = { id: res.id, numero: res.numero, jeton: res.jeton }; r.remoteErr = false;
+      saveNow(); if (appState.simpleView === 'aide') { renderSimpleHome(); afterRender(); }
+      showToast('Demande d\'aide n° ' + res.numero + ' reçue par XAMLE AGRI.');
+    }).catch(function (e) { aideSending = false; r.remoteErr = true; saveNow(); console.warn('[XAMLE] Envoi de la demande d\'aide différé :', e.message); });
+  }
+  function pollAides() {
+    if (!remoteOk() || !window.XamleRemote.followAides || document.hidden) return;
+    var list = (appState.aides || []).filter(function (x) { return x.remote && x.step < AIDE_STEPS.length; });
+    if (!list.length) return;
+    window.XamleRemote.followAides(list.map(function (x) { return { id: x.remote.id, jeton: x.remote.jeton }; })).then(function (rows) {
+      var advanced = null, changed = false;
+      (rows || []).forEach(function (row) {
+        var r = list.filter(function (x) { return x.remote.id === row.id; })[0]; if (!r) return;
+        if (row.etape !== r.step || (row.note || '') !== (r.note || '')) { changed = true; if (row.etape > r.step) advanced = r; r.step = row.etape; r.note = row.note || ''; }
+      });
+      if (!changed) return;
+      saveNow(); if (appState.simpleView === 'aide') { renderSimpleHome(); afterRender(); }
+      if (advanced) {
+        var o = oppData.filter(function (x) { return x.id === advanced.oppId; })[0] || { title: 'votre aide' };
+        showToast(advanced.step >= AIDE_STEPS.length ? 'Réponse reçue pour « ' + o.title + ' ».' : 'Votre demande d\'aide avance : ' + AIDE_STEPS[advanced.step].toLowerCase() + '.');
+        try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+      }
+    }).catch(function () {});
+  }
+  setInterval(function () { syncAides(); pollAides(); }, 8000);
+  window.addEventListener('online', syncAides);
   function openAideRequest(id) {
     var r = (appState.aides || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
     var o = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'Aide', org: '' };
@@ -1980,7 +2020,9 @@
       }).join('') + '</ol>' +
       (r.step >= 2 ? '<button type="button" onclick="openAideForm(\'' + r.id + '\')" class="btn-outline w-full gap-2"><i data-lucide="eye" class="w-5 h-5"></i>Voir le formulaire</button>' : '') +
       '<button type="button" onclick="closeModal(); callAdvisor()" class="btn-outline w-full gap-2"><i data-lucide="headset" class="w-5 h-5"></i>Contacter mon conseiller</button>' +
-      '<div class="rounded-xl border border-dashed border-slate-300 p-2.5"><button type="button" onclick="aideAdvance(\'' + r.id + '\')" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">' + (done ? 'Supprimer cette demande (démo)' : 'Étape suivante (démo)') + '</button></div></div>');
+      (r.note ? '<p class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[12.5px]"><b>Message du conseiller :</b> ' + esc(r.note) + '</p>' : '') +
+      (r.remote ? '<p class="flex items-center gap-1.5 text-[12px] text-slate-500"><i data-lucide="hash" class="w-3.5 h-3.5 text-xamle-green"></i>Demande n° ' + esc(r.remote.numero) + (done ? '' : ' · votre conseiller la fait avancer, cet écran se met à jour tout seul.') + '</p>' : '') +
+      (r.remote && !done ? '' : '<div class="rounded-xl border border-dashed border-slate-300 p-2.5"><button type="button" onclick="aideAdvance(\'' + r.id + '\')" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">' + (done ? 'Supprimer cette demande' + (r.remote ? '' : ' (démo)') : 'Étape suivante (démo)') + '</button></div>') + '</div>');
     icons();
   }
   function aideAdvance(id) {

@@ -113,7 +113,12 @@
   function cancelInterest(id, jeton) { return rpc('annuler_interet', { p_id: id, p_jeton: jeton }); }
   function answerDemand(id, offreJeton, ok) { return rpc('repondre_interet', { p_id: id, p_offre_jeton: offreJeton, p_accepte: ok }); }
 
+  // Demandes d'aide (Orientation)
+  function submitAide(a) { return rpc('soumettre_aide', { a: a }); }
+  function followAides(list) { return rpc('suivre_aides', { liste: list }); }
+
   window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, cached: cached,
     submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer,
-    markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand, cancelInterest: cancelInterest };
+    markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand, cancelInterest: cancelInterest,
+    submitAide: submitAide, followAides: followAides };
 })();
