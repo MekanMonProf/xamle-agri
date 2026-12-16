@@ -53,7 +53,7 @@
     clearTimeout(saveTimer); saveTimer = null;
     var copy = {};
     Object.keys(appState).forEach(function (k) {
-      if (['currentTab', 'openGuide', 'openDossier', 'simpleView', 'confirmRemove', 'confirmCancel'].indexOf(k) === -1) copy[k] = appState[k];
+      if (['currentTab', 'openGuide', 'openDossier', 'simpleView', 'viewStack', 'confirmRemove', 'confirmCancel'].indexOf(k) === -1) copy[k] = appState[k];
     });
     Store.set({ state: copy });
   }
@@ -1787,8 +1787,26 @@
     return '<div class="flex items-center gap-2"><button type="button" onclick="closeSimpleView()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
       '<h1 class="flex-1 text-[17px] font-extrabold">' + title + '</h1>' + (audioId ? sayBtn(audioId) : '') + '</div>';
   }
-  function openSimpleView(v) { stopAudio(); appState.simpleView = v; $('main-content').scrollTop = 0; renderSimpleHome(); afterRender(); }
-  function closeSimpleView() { stopAudio(); appState.simpleView = null; switchTab('accueil'); }
+  // Retour : on revient à l'écran d'où l'on vient (ex. Mon dossier → Orientation → retour à Mon dossier)
+  function openSimpleView(v) {
+    stopAudio();
+    if (!appState.simpleView) appState.viewStack = [];
+    var st = appState.viewStack || (appState.viewStack = []), cur = appState.simpleView, i = st.indexOf(v);
+    if (i !== -1) st.length = i;                       // déjà dans l'historique : on y revient
+    else if (cur && cur !== v && !appState.simpleSell) st.push(cur);
+    if (st.length > 6) st.splice(0, st.length - 6);
+    appState.simpleView = v; $('main-content').scrollTop = 0; renderSimpleHome(); afterRender();
+  }
+  function closeSimpleView() {
+    stopAudio();
+    var prev = (appState.viewStack || []).pop();
+    if (prev) {
+      appState.simpleView = prev; $('main-content').scrollTop = 0;
+      if (prev === 'marche') { renderMarket(); afterRender(); return; }
+      renderSimpleHome(); afterRender(); return;
+    }
+    appState.viewStack = []; appState.simpleView = null; switchTab('accueil');
+  }
 
   /* ---------- Mon dossier (après la formalisation) ---------- */
   var SAE_ICONS = { FORMALISATION: 'landmark', FINANCEMENT: 'hand-coins', ENCADREMENT: 'graduation-cap', NORMES_EXPORT: 'ship', FONCIER_IMPOTS: 'map' };
@@ -2275,7 +2293,7 @@
       if (appState.simpleView === 'marche') { renderMarket(); afterRender(); }
     }).catch(function () {});
   }
-  function openMarket(tab) { stopAudio(); appState.simpleSell = null; appState.confirmRemove = null; appState.simpleView = 'marche'; appState.marketTab = tab || (pendingReceived().length ? 'mes' : 'autres'); $('main-content').scrollTop = 0; renderMarket(); afterRender(); refreshMarket(); }
+  function openMarket(tab) { stopAudio(); if (!appState.simpleView || appState.simpleSell) appState.viewStack = []; else if (appState.simpleView !== 'marche') { appState.viewStack = (appState.viewStack || []).filter(function (x) { return x !== 'marche'; }); appState.viewStack.push(appState.simpleView); } appState.simpleSell = null; appState.confirmRemove = null; appState.simpleView = 'marche'; appState.marketTab = tab || (pendingReceived().length ? 'mes' : 'autres'); $('main-content').scrollTop = 0; renderMarket(); afterRender(); refreshMarket(); }
   function setMarketTab(t) { stopAudio(); appState.marketTab = t; appState.confirmRemove = null; $('main-content').scrollTop = 0; renderMarket(); afterRender(); }
   // Rafraîchit l'écran où se trouvent « Mes offres » (onglet du Marché en version simple, écran à part sinon)
   function refreshOffersView() { if (isSimple() && appState.simpleView === 'marche') renderMarket(); else renderMyOffers(); afterRender(); }
