@@ -279,7 +279,7 @@ window.XAMLE_DATA = {
         {
             "id": "unappp",
             "acronym": "UNAPPP",
-            "name": "[Nom complet à confirmer]",
+            "name": "Unité nationale d'appui aux partenariats public-privé",
             "category": "ENCADREMENT",
             "tag": "[À confirmer]",
             "desc": "[Description à compléter par l'équipe]",
@@ -300,11 +300,11 @@ window.XAMLE_DATA = {
         },
         {
             "id": "fondstap",
-            "acronym": "FONDSTAP",
-            "name": "[Nom complet à confirmer]",
+            "acronym": "FONSTAB",
+            "name": "Fonds d'appui à la stabulation",
             "category": "FINANCEMENT",
-            "tag": "[À confirmer]",
-            "desc": "[Description à compléter par l'équipe]",
+            "tag": "Élevage",
+            "desc": "Appui aux éleveurs pour passer à l'élevage en stabulation (bétail nourri et logé en étable). [Détails de l'offre à confirmer par l'équipe]",
             "eligibility": "[À confirmer]",
             "docs": [],
             "contact": "Tél. : à confirmer"

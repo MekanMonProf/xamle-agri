@@ -1823,14 +1823,24 @@
     'DGID / DOUANES': 'https://www.dgid.sn/assets/logos/logo-dgid-officiel.png',
     'ANA': 'https://www.ana.sn/wp-content/uploads/2026/07/cropped-Logo-ANA-scaled-1-150x150-1.png',
     'UNAPPP': 'https://ppp.gouv.sn/sites/default/files/Logo%20UNAPPP-siteweb_Plan%20de%20travail%201.png',
-    'Sénégal Numérique': 'https://senegalnumeriquesa.sn/sites/default/files/Images/logo-senum.png'
+    'Sénégal Numérique': 'https://senegalnumeriquesa.sn/sites/default/files/Images/logo-senum.png',
+    // Logos fournis par l'équipe (hébergés avec l'application)
+    'FONGIP': 'assets/img/sae/fongip.png',
+    'ASN': 'assets/img/sae/asn.png',
+    'DPME': 'assets/img/sae/dpme.png',
+    'ADEPME': 'assets/img/sae/adepme.png',
+    'ONFP': 'assets/img/sae/onfp.png',
+    'PLASEPRI': 'assets/img/sae/plasepri.png',
+    'FONSTAB': 'assets/img/sae/fonstab.png',
+    'fondstap': 'assets/img/sae/fonstab.png'
   };
+  function saeLogo(sa) { return SAE_LOGOS[sa.acronym] || SAE_LOGOS[sa.id] || ''; }
   // Logo officiel si disponible, sinon (ou si le lien casse) l'icône colorée habituelle.
   function saeBadge(sa, box) {
     var col = SAE_COLORS[sa.category] || 'bg-xamle-greenPale text-xamle-green';
     var icon = '<i data-lucide="' + (SAE_ICONS[sa.category] || 'building-2') + '" class="w-6 h-6"></i>';
     var fb = '<span class="' + box + ' rounded-xl flex items-center justify-center shrink-0 ' + col + '">' + icon + '</span>';
-    var u = SAE_LOGOS[sa.acronym];
+    var u = saeLogo(sa);
     if (!u) return fb;
     return '<span class="' + box + ' rounded-xl flex items-center justify-center shrink-0 bg-white border border-slate-200 p-1 overflow-hidden" data-fb="' + esc(fb) + '">' +
       '<img src="' + u + '" alt="Logo ' + esc(sa.acronym) + '" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-full object-contain" onerror="saeLogoFail(this)"></span>';
@@ -1874,7 +1884,7 @@
   }
   function openSae(id) {
     var sa = saeData.filter(function (x) { return x.id === id; })[0]; if (!sa) return;
-    openModal('<div class="space-y-3"><div class="flex items-center gap-3">' + saeBadge(sa, (SAE_LOGOS[sa.acronym] ? 'w-24' : 'w-12') + ' h-12') +
+    openModal('<div class="space-y-3"><div class="flex items-center gap-3">' + saeBadge(sa, (saeLogo(sa) ? 'w-24' : 'w-12') + ' h-12') +
       '<span class="flex-1"><span class="block text-[17px] font-extrabold">' + esc(sa.acronym) + '</span><span class="block text-[12px] text-slate-600">' + esc(sa.name) + '</span></span>' + closeBtn() + '</div>' +
       (sa.tag ? '<span class="pill bg-xamle-greenPale text-xamle-green">' + esc(sa.tag) + '</span>' : '') +
       '<p class="text-[13.5px]">' + esc(sa.desc) + '</p>' +

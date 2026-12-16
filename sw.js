@@ -1,6 +1,6 @@
 /* XAMLE AGRI — service worker : installation et fonctionnement hors connexion.
  * Changez VERSION à chaque mise à jour pour forcer le rafraîchissement du cache. */
-var VERSION = 'xamle-v20261216c';
+var VERSION = 'xamle-v20261216e';
 var LOGOS = 'xamle-logos-v1';
 var CORE = [
   './', './index.html', './code.html', './profil.html', './app.html', './manifest.webmanifest',
@@ -9,7 +9,9 @@ var CORE = [
   './assets/icon-192.png', './assets/icon-512.png',
   './assets/img/formalisation.jpg', './assets/img/assistance.jpg', './assets/img/b2b.jpg', './assets/img/opportunites.jpg',
   './assets/img/act/maraichage.jpg', './assets/img/act/fruits.jpg', './assets/img/act/cereales.jpg', './assets/img/act/elevage.jpg', './assets/img/act/aviculture.jpg',
-  './assets/img/act/pisciculture.jpg', './assets/img/act/apiculture.jpg', './assets/img/act/transformation.jpg'
+  './assets/img/act/pisciculture.jpg', './assets/img/act/apiculture.jpg', './assets/img/act/transformation.jpg',
+  './assets/img/sae/fongip.png', './assets/img/sae/fonstab.png', './assets/img/sae/plasepri.png',
+  './assets/img/sae/asn.png', './assets/img/sae/dpme.png', './assets/img/sae/adepme.png', './assets/img/sae/onfp.png'
 ];
 
 self.addEventListener('install', function (e) {
