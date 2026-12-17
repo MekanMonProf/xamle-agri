@@ -14,7 +14,7 @@
   var X = {
     profile: {
       name: pr.name, firstName: pr.name.trim().split(/\s+/)[0], type: D.profileTypes[pr.type] || pr.type,
-      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone, lang: pr.lang || stored.lang || 'FR'
+      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone, lang: pr.lang || stored.lang || 'FR', photo: pr.photo || '', logo: pr.logo || ''
     },
     state: stored.state || Store.defaultState(pr),
     sae: D.sae, saeCategories: D.saeCategories, guides: D.guides, opportunities: D.opportunities,
@@ -80,7 +80,14 @@
       ? P.name + ' • ' + (appState.orgName || P.type) + ' (' + P.region + ')'
       : P.name + ' • Acheteur professionnel (' + P.region + ')';
     if (appState.notificationsRead) $('notif-dot').classList.add('hidden');
+    var pl = document.querySelector('a[href="profil.html"]');
+    if (pl && P.photo) { pl.className = 'block w-10 h-10 rounded-full overflow-hidden ring-2 ring-xamle-green/40'; pl.innerHTML = '<img src="' + P.photo + '" alt="Ma photo" class="w-full h-full object-cover">'; }
     icons();
+  }
+  // Photo ronde du producteur (ou ses initiales)
+  function avatar(size) {
+    if (P.photo) return '<img src="' + P.photo + '" alt="" class="' + size + ' rounded-full object-cover shrink-0 ring-2 ring-white shadow">';
+    return '';
   }
 
   function switchTab(tabName) {
@@ -1736,7 +1743,7 @@
   function renderModeChoice() {
     $('main-content').innerHTML =
       '<div class="space-y-4 pt-2">' +
-        '<div class="flex items-center gap-3"><h1 class="flex-1 text-[20px] font-extrabold leading-tight">Bienvenue, ' + esc(P.firstName) + '</h1>' + sayBtn('mode-choix') + '</div>' +
+        '<div class="flex items-center gap-3">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[20px] font-extrabold leading-tight">Bienvenue, ' + esc(P.firstName) + '</h1>' + sayBtn('mode-choix') + '</div>' +
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white border border-slate-200"><span class="flex items-center gap-2 text-[13px] font-bold"><i data-lucide="languages" class="w-5 h-5 text-xamle-green"></i>Langue de la voix</span>' + audioToggle() + '</div>' +
         bigChoice("setMode('COMPLET')", 'book-open', 'bg-xamle-blueLight text-xamle-blue', 'Je lis bien', 'mode-lire') +
         bigChoice("setMode('SIMPLE')", 'ear', 'bg-amber-100 text-amber-800', 'Je préfère écouter', 'mode-ecouter') +
@@ -1773,7 +1780,7 @@
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
       '<div class="flex flex-col gap-3 h-full min-h-[520px]">' +
-        '<div class="flex items-center gap-2"><h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
+        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
         '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
           simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', pendingReceived().length ? '<span class="pill bg-red-600 text-white mt-1">' + pendingReceived().length + ' demande' + (pendingReceived().length > 1 ? 's' : '') + ' d\'acheteur</span>' : mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
@@ -1856,8 +1863,11 @@
     if (!isFormalized()) { appState.simpleView = null; return openDossier(); }
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
     $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Mon dossier', 'md-titre') +
-      '<div class="p-3.5 rounded-2xl bg-xamle-green text-white flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="badge-check" class="w-7 h-7"></i></span>' +
-        '<span><span class="block text-[16px] font-extrabold leading-tight">' + esc(d.nom) + '</span><span class="block text-[12.5px] opacity-90">' + esc(st.nom) + ' · formalisé</span></span></div>' +
+      '<div class="p-3.5 rounded-2xl bg-xamle-green text-white flex items-center gap-3">' +
+        (P.logo ? '<span class="w-14 h-14 rounded-xl bg-white p-1 flex items-center justify-center shrink-0"><img src="' + P.logo + '" alt="Logo" class="max-w-full max-h-full object-contain"></span>'
+          : P.photo ? '<img src="' + P.photo + '" alt="" class="w-14 h-14 rounded-full object-cover shrink-0 ring-2 ring-white/60">'
+          : '<span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="badge-check" class="w-7 h-7"></i></span>') +
+        '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(d.nom) + '</span><span class="flex items-center gap-1 text-[12.5px] opacity-90"><i data-lucide="badge-check" class="w-4 h-4"></i>' + esc(st.nom) + ' · formalisé</span></span>' + (P.logo && P.photo ? '<img src="' + P.photo + '" alt="" class="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-white/60">' : '') + '</div>' +
       numbersCard(d) +
       '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes documents</h2>' +
         docList(d).map(function (doc) {

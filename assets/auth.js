@@ -90,6 +90,38 @@
   if (page === 'profil') {
     var f = document.getElementById('profil-form');
     var p = st.profile;
+    // Photo de profil et logo : réduits à 256 px et gardés sur le téléphone
+    var imgs = { photo: (p && p.photo) || '', logo: (p && p.logo) || '' };
+    function showImg(k) {
+      var prev = document.getElementById(k + '-prev');
+      prev.classList.toggle('hidden', !imgs[k]); if (imgs[k]) prev.src = imgs[k];
+      document.getElementById(k + '-del').classList.toggle('hidden', !imgs[k]);
+      var ic = document.querySelector('#' + k + '-pick svg, #' + k + '-pick i'); if (ic) ic.style.display = imgs[k] ? 'none' : '';
+    }
+    function shrink(file, k) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var max = 256, r = Math.min(1, max / Math.max(im.width, im.height));
+          var c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+          var g = c.getContext('2d');
+          if (k === 'photo') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+          g.drawImage(im, 0, 0, c.width, c.height);
+          imgs[k] = k === 'logo' && /png|webp|gif|svg/i.test(file.type) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
+          showImg(k);
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    }
+    ['photo', 'logo'].forEach(function (k) {
+      var inp = document.getElementById(k + '-in');
+      document.getElementById(k + '-pick').addEventListener('click', function () { inp.click(); });
+      inp.addEventListener('change', function () { if (inp.files && inp.files[0]) shrink(inp.files[0], k); inp.value = ''; });
+      document.getElementById(k + '-del').addEventListener('click', function () { imgs[k] = ''; showImg(k); });
+      showImg(k);
+    });
     if (p) {
       p.filieres = S.normFilieres(p.filieres);
       f.name.value = p.name;
@@ -116,7 +148,7 @@
       Object.keys(errors).forEach(function (k) { showError(document.getElementById('err-' + k), errors[k]); });
       if (Object.keys(errors).some(function (k) { return errors[k]; })) return;
 
-      var profile = { name: name, type: typeEl.value, org: org, region: f.region.value, filieres: fil, phone: st.phone || '', lang: st.lang || 'FR' };
+      var profile = { name: name, type: typeEl.value, org: org, region: f.region.value, filieres: fil, phone: st.phone || '', lang: st.lang || 'FR', photo: imgs.photo, logo: imgs.logo };
       var cur = S.get();
       var state = cur.state || S.defaultState(profile);
       state.orgName = org || 'Votre structure';
