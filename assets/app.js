@@ -498,7 +498,7 @@
     'mode-lire': 'Je lis bien : la version complète, avec tous les écrans.',
     'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
-    'h-dossier': 'Mon dossier : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
+    'h-dossier': 'Mes documents : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
     'h-vendre': 'Marché : voici les offres des autres vendeurs. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
     'h-conseiller': 'Mon conseiller : un conseiller XAMLE AGRI vous aide par téléphone ou sur WhatsApp.',
     'h-aide': 'Orientation : les appels à candidature, et un service d\'assistance payant pour remplir votre demande.',
@@ -1756,7 +1756,7 @@
     return '<div class="relative rounded-3xl overflow-hidden bg-white border-2 border-slate-200 shadow-sm min-h-0 flex">' +
       '<button type="button" onclick="' + onclick + '" class="flex flex-col w-full text-left">' +
         '<span class="block relative flex-1 min-h-[96px]"><img src="assets/img/' + img + '.jpg?v=20261217a" alt="" class="absolute inset-0 w-full h-full object-cover"></span>' +
-        '<span class="block px-3 pt-3 pb-3 h-[80px] shrink-0 overflow-hidden"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
+        '<span class="block px-3 pt-3 pb-3 h-[88px] shrink-0 overflow-hidden"><span class="block text-[17px] font-extrabold leading-tight">' + label + '</span>' + (badge || '') + '</span>' +
       '</button><span class="absolute right-2 top-2">' + sayBtn(audioId) + '</span></div>';
   }
 
@@ -1773,7 +1773,7 @@
     var nbAides = (appState.aides || []).length;
     // Tant que la formalisation n'est pas terminée : « Me formaliser » ; ensuite : « Mon dossier »
     var first = isFormalized()
-      ? simpleTile('openMyFolder()', 'formalisation', 'folder-open', 'Mon dossier', 'h-dossier', '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Formalisé ✓</span>')
+      ? simpleTile('openMyFolder()', 'formalisation', 'folder-open', 'Mes documents', 'h-dossier', '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Formalisé ✓</span>')
       : simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser',
           ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
           : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
@@ -1862,14 +1862,14 @@
     var d = appState.dossier;
     if (!isFormalized()) { appState.simpleView = null; return openDossier(); }
     var st = STATUTS[d.membresCat] || STATUTS.SEUL;
-    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Mon dossier', 'md-titre') +
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Mes documents', 'md-titre') +
       '<div class="p-3.5 rounded-2xl bg-xamle-green text-white flex items-center gap-3">' +
         (P.logo ? '<span class="w-14 h-14 rounded-xl bg-white p-1 flex items-center justify-center shrink-0"><img src="' + P.logo + '" alt="Logo" class="max-w-full max-h-full object-contain"></span>'
           : P.photo ? '<img src="' + P.photo + '" alt="" class="w-14 h-14 rounded-full object-cover shrink-0 ring-2 ring-white/60">'
           : '<span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="badge-check" class="w-7 h-7"></i></span>') +
         '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(d.nom) + '</span><span class="flex items-center gap-1 text-[12.5px] opacity-90"><i data-lucide="badge-check" class="w-4 h-4"></i>' + esc(st.nom) + ' · formalisé</span></span>' + (P.logo && P.photo ? '<img src="' + P.photo + '" alt="" class="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-white/60">' : '') + '</div>' +
       numbersCard(d) +
-      '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes documents</h2>' +
+      '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes attestations</h2>' +
         docList(d).map(function (doc) {
           return '<button type="button" onclick="openSpecimen(\'' + doc.id + '\')" class="track-row w-full text-left">' +
             '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + (doc.icon || 'file-text') + '" class="w-4 h-4"></i></span>' +
