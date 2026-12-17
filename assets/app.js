@@ -493,7 +493,7 @@
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
     'h-dossier': 'Mon dossier : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
     'h-vendre': 'Marché : voici les offres des autres vendeurs. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
-    'h-conseiller': 'Appeler un conseiller : un conseiller XAMLE AGRI vous aide au téléphone.',
+    'h-conseiller': 'Mon conseiller : un conseiller XAMLE AGRI vous aide par téléphone ou sur WhatsApp.',
     'h-aide': 'Orientation : les appels à candidature, et un service d\'assistance payant pour remplir votre demande.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
     'v-quantite': 'Quelle quantité avez-vous ? Touchez plus ou moins.',
@@ -1778,7 +1778,7 @@
           first +
           simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', pendingReceived().length ? '<span class="pill bg-red-600 text-white mt-1">' + pendingReceived().length + ' demande' + (pendingReceived().length > 1 ? 's' : '') + ' d\'acheteur</span>' : mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
           simpleTile('openAide()', 'opportunites', 'compass', 'Orientation', 'h-aide', nbAides ? '<span class="pill bg-amber-100 text-amber-900 mt-1">' + nbAides + ' demande' + (nbAides > 1 ? 's' : '') + '</span>' : '<span class="block text-[12px] text-slate-500 mt-0.5">Appels à candidature</span>') +
-          simpleTile('callAdvisor()', 'assistance', 'headset', 'Appeler un conseiller', 'h-conseiller') +
+          simpleTile('callAdvisor()', 'assistance', 'headset', 'Mon conseiller', 'h-conseiller') +
         '</div>' +
       '</div>';
   }
@@ -2064,7 +2064,7 @@
       return href ? '<a href="' + href + '" class="w-full flex items-center justify-center gap-3 min-h-[60px] rounded-2xl text-white text-[17px] font-extrabold ' + cls + '"><i data-lucide="' + icon + '" class="w-6 h-6"></i>' + label + '</a>'
         : '<button type="button" onclick="showToast(\'Numéro du conseiller à définir par l\\\'équipe.\')" class="w-full flex items-center justify-center gap-3 min-h-[60px] rounded-2xl text-white text-[17px] font-extrabold opacity-80 ' + cls + '"><i data-lucide="' + icon + '" class="w-6 h-6"></i>' + label + '</button>';
     };
-    openModal('<div class="space-y-3.5"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Appeler un conseiller</h2>' + closeBtn() + '</div>' +
+    openModal('<div class="space-y-3.5"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Mon conseiller</h2>' + closeBtn() + '</div>' +
       btn(tel ? 'tel:' + tel : '', 'phone', 'bg-xamle-green', 'Appeler') +
       btn(wa ? 'https://wa.me/' + wa : '', 'message-circle', 'bg-[#25D366]', 'WhatsApp') +
       (tel ? '<p class="text-center text-[15px] font-bold select-all">' + esc(c.tel) + '</p>' : '') + '</div>');
