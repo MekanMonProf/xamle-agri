@@ -1814,6 +1814,58 @@
     appState.viewStack = []; appState.simpleView = null; switchTab('accueil');
   }
 
+
+  /* ---------- Mes cartes (carte professionnelle, commerçant, import-export) ---------- */
+  var CARTES = [
+    { id: 'pro', icon: 'id-card', title: 'Carte professionnelle', desc: 'Montre que vous exercez votre métier de façon officielle (agriculteur, éleveur, transformateur…).' },
+    { id: 'commercant', icon: 'store', title: 'Carte de commerçant', desc: 'Pour vendre vos produits en toute règle, sur les marchés et aux entreprises.' },
+    { id: 'importexport', icon: 'ship', title: 'Carte import-export', desc: 'Pour vendre vos produits à l\'étranger ou faire venir du matériel et des intrants.' }
+  ];
+  function carteState(id) { var c = appState.cartes || (appState.cartes = {}); return c[id] || (c[id] = {}); }
+  function myCardsBlock() {
+    return '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="id-card" class="w-5 h-5 text-xamle-green"></i>Mes cartes</h2>' +
+      CARTES.map(function (k) {
+        var st = carteState(k.id);
+        var pill = st.photo ? '<span class="pill bg-xamle-greenPale text-xamle-green">Ajoutée ✓</span>'
+          : st.demande ? '<span class="pill bg-amber-100 text-amber-900">Demande en cours</span>'
+          : '<span class="pill bg-slate-100 text-slate-600">À obtenir</span>';
+        return '<button type="button" onclick="openCarte(\'' + k.id + '\')" class="track-row w-full text-left">' +
+          (st.photo ? '<img src="' + st.photo + '" alt="" class="w-11 h-8 rounded-md object-cover shrink-0 border border-slate-200">'
+            : '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + k.icon + '" class="w-4 h-4"></i></span>') +
+          '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + k.title + '</span></span>' + pill + '</button>';
+      }).join('') +
+      '<p class="text-[11.5px] text-slate-500">Vous avez déjà une carte ? Ajoutez sa photo pour l\'avoir toujours sur vous.</p></div>';
+  }
+  function openCarte(id) {
+    var k = CARTES.filter(function (x) { return x.id === id; })[0]; if (!k) return;
+    var st = carteState(id);
+    openModal('<div class="space-y-3.5"><div class="flex items-center justify-between gap-2"><h2 class="flex items-center gap-2 text-[17px] font-extrabold"><i data-lucide="' + k.icon + '" class="w-5 h-5 text-xamle-green"></i>' + k.title + '</h2>' + closeBtn() + '</div>' +
+      (st.photo ? '<img src="' + st.photo + '" alt="' + k.title + '" class="w-full rounded-2xl border border-slate-200">' : '<p class="text-[14px] text-slate-700">' + k.desc + '</p>') +
+      (st.demande && !st.photo ? '<p class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px]"><b>Demande en cours</b> depuis le ' + new Date(st.demande).toLocaleDateString('fr-FR') + '. Votre conseiller vous accompagne.</p>' : '') +
+      '<label class="w-full flex items-center justify-center gap-2.5 min-h-[56px] rounded-2xl bg-xamle-green text-white text-[16px] font-extrabold cursor-pointer"><i data-lucide="camera" class="w-6 h-6"></i>' + (st.photo ? 'Changer la photo' : 'J\'ai déjà cette carte') +
+        '<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="carteFile(this, \'' + id + '\')"></label>' +
+      (st.photo ? '<button type="button" onclick="carteRemove(\'' + id + '\')" class="w-full py-2.5 text-[13px] font-bold text-slate-500 underline">Retirer la photo</button>'
+        : '<button type="button" onclick="carteAsk(\'' + id + '\')" class="w-full flex items-center justify-center gap-2.5 min-h-[56px] rounded-2xl border-2 border-xamle-green text-xamle-green text-[16px] font-extrabold"><i data-lucide="headset" class="w-6 h-6"></i>' + (st.demande ? 'Relancer mon conseiller' : 'Obtenir avec mon conseiller') + '</button>') +
+      '<p class="text-[11.5px] text-slate-500">[Démarches, pièces et coût à confirmer par l\'équipe XAMLE AGRI.] La photo reste sur votre téléphone.</p></div>');
+  }
+  function carteFile(input, id) {
+    var f = input.files && input.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      shrinkPhoto(r.result, 1000, 0.72).then(function (ph) {
+        if (!ph) return showToast('Photo illisible, réessayez.');
+        carteState(id).photo = ph; saveNow(); closeModal(); renderMyFolder(); afterRender();
+        showToast('Carte ajoutée à vos documents.');
+      });
+    };
+    r.readAsDataURL(f);
+  }
+  function carteRemove(id) { delete carteState(id).photo; saveNow(); closeModal(); renderMyFolder(); afterRender(); }
+  function carteAsk(id) {
+    var st = carteState(id); if (!st.demande) st.demande = new Date().toISOString();
+    saveNow(); closeModal(); renderMyFolder(); afterRender(); callAdvisor();
+  }
+
   /* ---------- Mon dossier (après la formalisation) ---------- */
   var SAE_ICONS = { FORMALISATION: 'landmark', FINANCEMENT: 'hand-coins', ENCADREMENT: 'graduation-cap', NORMES_EXPORT: 'ship', FONCIER_IMPOTS: 'map' };
   var SAE_COLORS = { FORMALISATION: 'bg-xamle-blueLight text-xamle-blue', FINANCEMENT: 'bg-amber-100 text-amber-800', ENCADREMENT: 'bg-xamle-greenPale text-xamle-green', NORMES_EXPORT: 'bg-sky-100 text-sky-800', FONCIER_IMPOTS: 'bg-orange-100 text-orange-800' };
@@ -1875,6 +1927,7 @@
             '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + (doc.icon || 'file-text') + '" class="w-4 h-4"></i></span>' +
             '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + doc.title + '</span></span><i data-lucide="eye" class="w-5 h-5 text-xamle-green shrink-0"></i></button>';
         }).join('') + '</div>' +
+      myCardsBlock() +
       '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="building-2" class="w-5 h-5 text-xamle-green"></i>Structures d\'accompagnement (SAE)</h2>' +
         '<div class="grid grid-cols-3 gap-2">' + saeData.map(function (sa) {
           return '<button type="button" onclick="openSae(\'' + sa.id + '\')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border border-slate-200 bg-white hover:border-xamle-green">' +
@@ -2745,7 +2798,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
