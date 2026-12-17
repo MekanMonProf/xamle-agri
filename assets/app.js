@@ -1780,7 +1780,7 @@
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
       '<div class="flex flex-col gap-3 h-full min-h-[520px]">' +
-        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Bonjour ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
+        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Salâm ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
         '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
           simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', pendingReceived().length ? '<span class="pill bg-red-600 text-white mt-1">' + pendingReceived().length + ' demande' + (pendingReceived().length > 1 ? 's' : '') + ' d\'acheteur</span>' : mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
