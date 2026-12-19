@@ -1773,6 +1773,7 @@
     if (v === 'dossier') return renderMyFolder();
     if (v === 'aide') return renderAide();
     if (v === 'aide-form') return renderAideForm();
+    if (v === 'picto') return renderPicto();
     var ds = dossierState(), d = appState.dossier;
     var mine = (appState.publishedProducts || []).length;
     var nbAides = (appState.aides || []).length;
@@ -1785,7 +1786,8 @@
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
       '<div class="flex flex-col gap-3 h-full min-h-[520px]">' +
-        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Salâm ' + esc(P.firstName) + '</h1>' + audioToggle() + '</div>' +
+        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Salâm ' + esc(P.firstName) + '</h1>' + audioToggle() +
+          '<button type="button" onclick="openPicto()" aria-label="Que veulent dire les images ?" class="w-10 h-10 rounded-full bg-white border-2 border-slate-200 text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="circle-help" class="w-6 h-6"></i></button></div>' +
         '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
           simpleTile('openMarket()', 'b2b', 'shopping-basket', 'Marché', 'h-vendre', pendingReceived().length ? '<span class="pill bg-red-600 text-white mt-1">' + pendingReceived().length + ' demande' + (pendingReceived().length > 1 ? 's' : '') + ' d\'acheteur</span>' : mine ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">' + mine + ' offre' + (mine > 1 ? 's' : '') + ' en ligne</span>' : '') +
@@ -1820,6 +1822,67 @@
   }
 
 
+
+  /* ---------- Guide des images (pictogrammes) : texte + audio ---------- */
+  var PICTOS = [
+    { titre: 'Les boutons', items: [
+      ['volume-2', 'bg-amber-300 text-xamle-text', 'Écouter', 'Le bouton jaune avec le haut-parleur : touchez-le pour écouter le texte à voix haute.'],
+      ['chevron-left', 'bg-slate-100 text-slate-700', 'Retour', 'La flèche vers la gauche : revenir à l\'écran d\'avant.'],
+      ['x', 'bg-slate-100 text-slate-700', 'Fermer', 'La croix : fermer la fenêtre.'],
+      ['arrow-right', 'bg-xamle-green text-white', 'Suivant', 'Le bouton vert qui brille : c\'est le prochain bouton à toucher.'],
+      ['camera', 'bg-xamle-green text-white', 'Photo', 'L\'appareil photo : prendre une photo avec le téléphone.'],
+      ['plus', 'bg-xamle-green text-white', 'Ajouter, vendre', 'Le plus : ajouter quelque chose, par exemple mettre un produit en vente.'],
+      ['send', 'bg-xamle-green text-white', 'Envoyer', 'L\'avion en papier : envoyer votre dossier ou votre demande.'],
+      ['trash-2', 'bg-slate-100 text-slate-700', 'Retirer', 'La poubelle : enlever ou supprimer.'],
+      ['copy', 'bg-slate-100 text-slate-700', 'Copier', 'Les deux feuilles : copier un numéro pour le coller ailleurs.'],
+      ['eye', 'bg-slate-100 text-slate-700', 'Voir', 'L\'œil : regarder un document.']
+    ] },
+    { titre: 'Parler avec quelqu\'un', items: [
+      ['headset', 'bg-xamle-greenPale text-xamle-green', 'Conseiller', 'Le casque : votre conseiller XAMLE AGRI, qui peut vous aider.'],
+      ['phone', 'bg-xamle-greenPale text-xamle-green', 'Appeler', 'Le téléphone : appeler la personne.'],
+      ['message-circle', 'bg-[#25D366] text-white', 'WhatsApp', 'La bulle verte : envoyer un message WhatsApp.'],
+      ['bell', 'bg-slate-100 text-slate-700', 'Messages de l\'appli', 'La cloche : les nouvelles de votre dossier et de vos demandes. Un point bleu veut dire qu\'il y a du nouveau.'],
+      ['user-round', 'bg-slate-100 text-slate-700', 'Mon profil', 'Le bonhomme, ou votre photo, en haut à droite : votre profil.']
+    ] },
+    { titre: 'Le marché', items: [
+      ['store', 'bg-xamle-green text-white', 'Offres des autres', 'La boutique : les produits que les autres vendeurs proposent.'],
+      ['package', 'bg-xamle-blue text-white', 'Mes offres', 'Le colis : les produits que vous vendez.'],
+      ['hand', 'bg-xamle-green text-white', 'Je suis intéressé', 'La main levée : dire au vendeur que vous voulez acheter son produit.']
+    ] },
+    { titre: 'Les papiers', items: [
+      ['id-card', 'bg-xamle-greenPale text-xamle-green', 'Carte d\'identité ou carte', 'La petite carte avec une personne : une carte d\'identité ou une carte professionnelle.'],
+      ['hash', 'bg-xamle-greenPale text-xamle-green', 'NINEA', 'Le dièse : le numéro NINEA de votre structure.'],
+      ['landmark', 'bg-xamle-greenPale text-xamle-green', 'RCCM', 'Le bâtiment avec des colonnes : le registre du commerce, le RCCM.'],
+      ['house', 'bg-xamle-greenPale text-xamle-green', 'Certificat de résidence', 'La maison : le papier qui dit où vous habitez.'],
+      ['scale', 'bg-xamle-greenPale text-xamle-green', 'Casier judiciaire', 'La balance : l\'extrait de casier judiciaire, à demander au tribunal.'],
+      ['receipt', 'bg-xamle-greenPale text-xamle-green', 'Reçu', 'Le ticket : un reçu de paiement.'],
+      ['stamp', 'bg-xamle-greenPale text-xamle-green', 'Timbre fiscal', 'Le tampon : le timbre fiscal, à acheter et à coller sur le dossier.']
+    ] },
+    { titre: 'Où en êtes-vous ?', items: [
+      ['badge-check', 'bg-xamle-greenPale text-xamle-green', 'Validé', 'La coche verte : c\'est fait, c\'est validé.'],
+      ['clock', 'bg-amber-100 text-amber-900', 'En cours', 'La pendule ou l\'étiquette jaune : c\'est en cours, il faut attendre.'],
+      ['circle-alert', 'bg-red-50 text-red-700', 'Attention', 'Le point d\'exclamation ou l\'étiquette rouge : il y a quelque chose à faire ou à corriger.']
+    ] }
+  ];
+  AUDIO_TEXTS['pi-titre'] = 'Ce que veulent dire les images. Touchez le haut-parleur jaune à côté d\'une image pour l\'écouter.';
+  PICTOS.forEach(function (g) { g.items.forEach(function (it) { AUDIO_TEXTS['pi-' + it[0]] = it[2] + '. ' + it[3]; }); });
+  function openPicto() { openSimpleView('picto'); }
+  function renderPicto() {
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Que veulent dire les images ?', 'pi-titre') +
+      PICTOS.map(function (g) {
+        return '<div class="card space-y-2"><h2 class="text-[15px] font-extrabold">' + g.titre + '</h2>' +
+          g.items.map(function (it) {
+            return '<div class="flex items-center gap-3 py-1.5">' +
+              '<span class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ' + it[1] + '"><i data-lucide="' + it[0] + '" class="w-6 h-6"></i></span>' +
+              '<span class="flex-1 min-w-0"><span class="block text-[14px] font-bold">' + it[2] + '</span><span class="block text-[12.5px] text-slate-600 leading-snug">' + it[3] + '</span></span>' +
+              miniSayBtn('pi-' + it[0]) + '</div>';
+          }).join('') + '</div>';
+      }).join('') + '</div>';
+  }
+  function pictoLink() {
+    return '<button type="button" onclick="openPicto()" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl border-2 border-dashed border-slate-300 text-[13px] font-bold text-slate-600"><i data-lucide="circle-help" class="w-5 h-5 text-xamle-green"></i>Que veulent dire les images ?</button>';
+  }
+
   /* ---------- Mes cartes (carte professionnelle, commerçant, import-export) ---------- */
   var CARTES = [
     { id: 'commercant', step: 1, icon: 'store', title: 'Carte de commerçant',
@@ -1850,7 +1913,7 @@
             : '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + k.icon + '" class="w-4 h-4"></i></span>') +
           '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + (k.step ? k.step + '. ' : '') + k.title + '</span></span>' + pill + '</button>' + miniSayBtn('carte-' + k.id) + '</div>';
       }).join('') +
-      '<p class="text-[11.5px] text-slate-500">Vous avez déjà une carte ? Ajoutez sa photo pour l\'avoir toujours sur vous.</p></div>';
+      '<p class="text-[11.5px] text-slate-500">Vous avez déjà une carte ? Ajoutez sa photo pour l\'avoir toujours sur vous.</p>' + pictoLink() + '</div>';
   }
   function carteOk(id) { var st = carteState(id); return !!(st.photo || st.demande); }
   function carteChain() {
@@ -2832,7 +2895,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openPicto: openPicto, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
