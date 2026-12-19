@@ -1817,36 +1817,62 @@
 
   /* ---------- Mes cartes (carte professionnelle, commerçant, import-export) ---------- */
   var CARTES = [
-    { id: 'pro', icon: 'id-card', title: 'Carte professionnelle', desc: 'Montre que vous exercez votre métier de façon officielle (agriculteur, éleveur, transformateur…).' },
-    { id: 'commercant', icon: 'store', title: 'Carte de commerçant', desc: 'Pour vendre vos produits en toute règle, sur les marchés et aux entreprises.' },
-    { id: 'importexport', icon: 'ship', title: 'Carte import-export', desc: 'Pour vendre vos produits à l\'étranger ou faire venir du matériel et des intrants.' }
+    { id: 'commercant', step: 1, icon: 'store', title: 'Carte de commerçant',
+      desc: 'Pour vendre vos produits en toute règle, sur les marchés, en gros et aux entreprises.',
+      avant: ['Être inscrit au registre du commerce (RCCM)', 'Avoir son NINEA'],
+      pieces: ['Copie de la carte d\'identité', 'Certificat de résidence', 'Extrait de casier judiciaire'],
+      ou: 'Chambre de commerce de votre région (Thiès, Kaolack, Saint-Louis…).' },
+    { id: 'importexport', step: 2, needs: 'commercant', icon: 'ship', title: 'Carte import-export',
+      desc: 'Pour vendre vos produits à l\'étranger ou faire venir du matériel et des intrants. Elle facilite le passage en douane.',
+      avant: ['Avoir la carte de commerçant'],
+      pieces: ['Photocopie du NINEA', 'Copie certifiée conforme de la carte de commerçant', 'Copie certifiée conforme de la carte d\'identité (ou passeport, ou permis) du gérant', 'Photo d\'identité du gérant (pour un GIE ou une société)', 'Reçu de paiement au COSEC (Conseil sénégalais des chargeurs)', 'Timbre fiscal'],
+      ou: 'Formulaire à retirer à la Chambre de commerce, dossier à déposer au service régional du commerce ou à la Direction du commerce intérieur (Dakar). Environ 1 mois.' },
+    { id: 'pro', icon: 'id-card', title: 'Carte professionnelle',
+      desc: 'Carte qui montre votre métier (producteur, éleveur, transformateur…). [Type de carte à préciser par l\'équipe XAMLE AGRI : carte de membre d\'une organisation de producteurs, d\'une interprofession…]' }
   ];
   function carteState(id) { var c = appState.cartes || (appState.cartes = {}); return c[id] || (c[id] = {}); }
   function myCardsBlock() {
     return '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="id-card" class="w-5 h-5 text-xamle-green"></i>Mes cartes</h2>' +
+      carteChain() +
       CARTES.map(function (k) {
         var st = carteState(k.id);
         var pill = st.photo ? '<span class="pill bg-xamle-greenPale text-xamle-green">Ajoutée ✓</span>'
           : st.demande ? '<span class="pill bg-amber-100 text-amber-900">Demande en cours</span>'
+          : k.needs && !carteOk(k.needs) ? '<span class="pill bg-slate-100 text-slate-500">Après l\'étape 1</span>'
           : '<span class="pill bg-slate-100 text-slate-600">À obtenir</span>';
         return '<button type="button" onclick="openCarte(\'' + k.id + '\')" class="track-row w-full text-left">' +
           (st.photo ? '<img src="' + st.photo + '" alt="" class="w-11 h-8 rounded-md object-cover shrink-0 border border-slate-200">'
             : '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + k.icon + '" class="w-4 h-4"></i></span>') +
-          '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + k.title + '</span></span>' + pill + '</button>';
+          '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + (k.step ? k.step + '. ' : '') + k.title + '</span></span>' + pill + '</button>';
       }).join('') +
       '<p class="text-[11.5px] text-slate-500">Vous avez déjà une carte ? Ajoutez sa photo pour l\'avoir toujours sur vous.</p></div>';
+  }
+  function carteOk(id) { var st = carteState(id); return !!(st.photo || st.demande); }
+  function carteChain() {
+    var step = function (txt, done) { return '<span class="px-2 py-1 rounded-lg ' + (done ? 'bg-xamle-greenPale text-xamle-green' : 'bg-slate-100 text-slate-600') + ' font-bold">' + txt + '</span>'; };
+    var arrow = '<i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>';
+    return '<div class="flex flex-wrap items-center gap-1 text-[11.5px]">' + step('RCCM + NINEA', isFormalized()) + arrow + step('1. Commerçant', !!carteState('commercant').photo) + arrow + step('2. Import-export', !!carteState('importexport').photo) + '</div>';
   }
   function openCarte(id) {
     var k = CARTES.filter(function (x) { return x.id === id; })[0]; if (!k) return;
     var st = carteState(id);
     openModal('<div class="space-y-3.5"><div class="flex items-center justify-between gap-2"><h2 class="flex items-center gap-2 text-[17px] font-extrabold"><i data-lucide="' + k.icon + '" class="w-5 h-5 text-xamle-green"></i>' + k.title + '</h2>' + closeBtn() + '</div>' +
       (st.photo ? '<img src="' + st.photo + '" alt="' + k.title + '" class="w-full rounded-2xl border border-slate-200">' : '<p class="text-[14px] text-slate-700">' + k.desc + '</p>') +
+      (!st.photo && k.needs && !carteOk(k.needs) ? '<p class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px]"><b>D\'abord :</b> obtenez la carte de commerçant. Elle est demandée dans le dossier.</p>' : '') +
+      (!st.photo && k.pieces ? carteSteps(k) : '') +
       (st.demande && !st.photo ? '<p class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px]"><b>Demande en cours</b> depuis le ' + new Date(st.demande).toLocaleDateString('fr-FR') + '. Votre conseiller vous accompagne.</p>' : '') +
       '<label class="w-full flex items-center justify-center gap-2.5 min-h-[56px] rounded-2xl bg-xamle-green text-white text-[16px] font-extrabold cursor-pointer"><i data-lucide="camera" class="w-6 h-6"></i>' + (st.photo ? 'Changer la photo' : 'J\'ai déjà cette carte') +
         '<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="carteFile(this, \'' + id + '\')"></label>' +
       (st.photo ? '<button type="button" onclick="carteRemove(\'' + id + '\')" class="w-full py-2.5 text-[13px] font-bold text-slate-500 underline">Retirer la photo</button>'
         : '<button type="button" onclick="carteAsk(\'' + id + '\')" class="w-full flex items-center justify-center gap-2.5 min-h-[56px] rounded-2xl border-2 border-xamle-green text-xamle-green text-[16px] font-extrabold"><i data-lucide="headset" class="w-6 h-6"></i>' + (st.demande ? 'Relancer mon conseiller' : 'Obtenir avec mon conseiller') + '</button>') +
-      '<p class="text-[11.5px] text-slate-500">[Démarches, pièces et coût à confirmer par l\'équipe XAMLE AGRI.] La photo reste sur votre téléphone.</p></div>');
+      '<p class="text-[11.5px] text-slate-500">' + (k.pieces ? 'Informations à confirmer auprès de la Chambre de commerce : les pièces et les frais peuvent changer.' : '') + ' La photo reste sur votre téléphone.</p></div>');
+  }
+  function carteSteps(k) {
+    var list = function (arr) { return arr.map(function (t) { return '<li class="flex gap-2"><i data-lucide="check" class="w-4 h-4 text-xamle-green shrink-0 mt-0.5"></i><span>' + t + '</span></li>'; }).join(''); };
+    return '<div class="space-y-2.5 text-[13px]">' +
+      '<div><p class="font-extrabold mb-1">Avant de commencer</p><ul class="space-y-1">' + list(k.avant) + '</ul></div>' +
+      '<div><p class="font-extrabold mb-1">Pièces à préparer</p><ul class="space-y-1">' + list(k.pieces) + '</ul></div>' +
+      '<div><p class="font-extrabold mb-1">Où aller</p><p class="text-slate-700">' + k.ou + '</p></div></div>';
   }
   function carteFile(input, id) {
     var f = input.files && input.files[0]; if (!f) return;
