@@ -10,14 +10,39 @@
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return memory; }
   }
+  // Libère de la place quand le téléphone refuse d'enregistrer (photos trop lourdes)
+  function compact(obj) {
+    var st = obj.state || {}, d = st.dossier;
+    // Pièces d'un dossier déjà envoyé : elles sont chez XAMLE AGRI, inutile de les garder ici
+    if (d && d.envoyeLe && d.pieces) d.pieces = {};
+    // Photos des offres déjà publiées en ligne : la base les garde
+    (st.publishedProducts || []).forEach(function (p) { if (p.remote && p.photo && p.photo.length > 40000) p.photo = null; });
+    // Vieilles notifications
+    if (st.notifications && st.notifications.length > 30) st.notifications = st.notifications.slice(0, 30);
+    return obj;
+  }
   function save(obj) {
     memory = obj;
-    try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(obj)); Store.lastError = null; return true; } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(compact(obj))); Store.lastError = null; return true; } catch (e2) {}
+    // Dernier recours : on garde l'essentiel (profil, numéro, dossier sans pièces)
+    try {
+      var st = obj.state || {}, keep = {};
+      Object.keys(st).forEach(function (k) { if (k !== 'publishedProducts' && k !== 'cartes') keep[k] = st[k]; });
+      keep.publishedProducts = (st.publishedProducts || []).map(function (p) { var q = {}; Object.keys(p).forEach(function (k) { if (k !== 'photo') q[k] = p[k]; }); return q; });
+      keep.cartes = {};
+      Object.keys(st.cartes || {}).forEach(function (k) { keep.cartes[k] = { demande: (st.cartes[k] || {}).demande }; });
+      if (keep.dossier) { keep.dossier = JSON.parse(JSON.stringify(keep.dossier)); keep.dossier.pieces = {}; }
+      var slim = {}; Object.keys(obj).forEach(function (k) { slim[k] = obj[k]; }); slim.state = keep;
+      localStorage.setItem(KEY, JSON.stringify(slim));
+      Store.lastError = 'compact';
+      return true;
+    } catch (e3) { Store.lastError = 'quota'; return false; }
   }
 
   var Store = {
     get: function () { return load(); },
-    set: function (patch) { var s = load(); Object.keys(patch).forEach(function (k) { s[k] = patch[k]; }); save(s); return s; },
+    set: function (patch) { var s = load(); Object.keys(patch).forEach(function (k) { s[k] = patch[k]; }); Store.saved = save(s); return s; },
     clear: function () { memory = {}; try { localStorage.removeItem(KEY); } catch (e) {} },
     defaultState: function (profile) {
       var s = JSON.parse(JSON.stringify(window.XAMLE_DEFAULT_STATE));

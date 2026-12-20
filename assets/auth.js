@@ -176,6 +176,15 @@
         if (cat) state.dossier.membresCat = cat;
       }
       S.set({ profile: profile, state: state });
+      // Vérifie que le téléphone a bien enregistré (mémoire pleine = rien n'est gardé)
+      var back = S.get().profile || {};
+      if (!S.saved || back.region !== profile.region || (back.filieres || []).join('|') !== fil.join('|') || back.type !== profile.type) {
+        var box = document.getElementById('err-save') || (function () { var x = document.createElement('p'); x.id = 'err-save'; x.className = 'field-error'; f.appendChild(x); return x; })();
+        box.classList.remove('hidden');
+        box.textContent = 'Le téléphone n\'a pas pu enregistrer (mémoire de l\'appli pleine). Retirez une photo (photo, logo, cartes) puis réessayez, ou contactez votre conseiller.';
+        box.scrollIntoView({ block: 'center' });
+        return;
+      }
       location.replace('app.html');
     });
   }
