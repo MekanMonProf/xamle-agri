@@ -115,6 +115,21 @@
       };
       fr.readAsDataURL(file);
     }
+    // Structure déjà formalisée : le nom et le statut viennent du dossier envoyé (cohérence avec « Mes documents »)
+    var dz = (st.state && st.state.dossier) || null, locked = !!(dz && dz.envoyeLe && dz.nom);
+    var typeFromCat = { SEUL: 'PRODUCTEUR', PETIT: 'GIE', GRAND: 'COOPERATIVE' };
+    if (locked) {
+      f.org.value = dz.nom; f.org.readOnly = true; f.org.classList.add('bg-slate-100');
+      var want = typeFromCat[dz.membresCat];
+      Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) {
+        if (want) r.checked = r.value === want;
+        r.disabled = !!want && r.value !== want;
+      });
+      var note = document.createElement('p');
+      note.className = 'text-[12.5px] text-slate-600';
+      note.textContent = 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.';
+      f.org.parentNode.appendChild(note);
+    }
     ['photo', 'logo'].forEach(function (k) {
       var inp = document.getElementById(k + '-in');
       document.getElementById(k + '-pick').addEventListener('click', function () { inp.click(); });
@@ -152,6 +167,12 @@
       var cur = S.get();
       var state = cur.state || S.defaultState(profile);
       state.orgName = org || 'Votre structure';
+      // Dossier pas encore envoyé : on garde le même nom et le même statut que le profil
+      if (state.dossier && !state.dossier.envoyeLe) {
+        if (org) state.dossier.nom = org;
+        var cat = { PRODUCTEUR: 'SEUL', GIE: 'PETIT', COOPERATIVE: 'GRAND' }[typeEl.value];
+        if (cat) state.dossier.membresCat = cat;
+      }
       S.set({ profile: profile, state: state });
       location.replace('app.html');
     });

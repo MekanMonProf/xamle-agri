@@ -77,7 +77,7 @@
   function renderHeader() {
     var isProducer = appState.userRole === 'PRODUCTEUR';
     $('header-user-label').textContent = isProducer
-      ? P.name + ' • ' + (appState.orgName || P.type) + ' (' + P.region + ')'
+      ? P.name + ' • ' + structName() + ' (' + P.region + ')'
       : P.name + ' • Acheteur professionnel (' + P.region + ')';
     if (appState.notificationsRead) $('notif-dot').classList.add('hidden');
     var pl = document.querySelector('a[href="profil.html"]');
@@ -372,7 +372,7 @@
   function dossier() {
     if (!appState.dossier) {
       appState.dossier = {
-        step: 1, membresCat: '', activite: (P.filieres || [])[0] || '', ca: '',
+        step: 1, membresCat: catFromType(P.type), activite: (P.filieres || [])[0] || '', ca: '',
         nom: appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : '',
         commune: P.region || '', adresse: '',
         membres: [{ nom: P.name || '', tel: P.phone || '' }],
@@ -910,6 +910,14 @@
         '<p class="text-[11.5px] text-slate-500">' + (d.remote && !finished ? 'Votre conseiller fait avancer le dossier depuis l\'espace conseiller : cet écran se met à jour tout seul.' : 'Dans la vraie application, c\'est le conseiller XAMLE AGRI qui fait avancer le dossier.') + '</p></div>';
   }
 
+  // Nom de la structure : celui du dossier envoyé fait foi, sinon celui du profil
+  function structName() {
+    var d = appState.dossier;
+    if (d && d.envoyeLe && d.nom) return d.nom;
+    return appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : (P.org || P.type);
+  }
+  // Statut du dossier déduit du profil (GIE, coopérative, producteur seul)
+  function catFromType(t) { return t === 'GIE' ? 'PETIT' : t === 'COOPERATIVE' ? 'GRAND' : t === 'PRODUCTEUR' ? 'SEUL' : ''; }
   function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
   // Numéros NINEA et RCCM (spécimens de démonstration, fixés une fois pour le dossier)
   function dossierNumbers(d) {
@@ -1013,11 +1021,11 @@
     renderDossier(); afterRender(); saveNow();
   }
 
-  // ---------- Profil de démonstration (Awa Ndiaye) ----------
+  // ---------- Exemple de démonstration (rempli avec le profil connecté) ----------
   function demoProfileBlock() {
     return '<div class="rounded-xl border border-dashed border-slate-300 p-3 space-y-2">' +
       '<p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
-      '<button type="button" onclick="fillDemoProfile()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold flex items-center justify-center gap-2"><i data-lucide="wand-sparkles" class="w-4 h-4"></i>Remplir avec le profil d\'Awa (démo)</button>' +
+      '<button type="button" onclick="fillDemoProfile()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold flex items-center justify-center gap-2"><i data-lucide="wand-sparkles" class="w-4 h-4"></i>Remplir un exemple avec mon profil (démo)</button>' +
       '<p class="text-[11.5px] text-slate-500">Remplit le dossier avec une productrice fictive et des pièces « spécimen ». Les deux cases d\'accord restent à cocher.</p></div>';
   }
   // Pièces fictives dessinées dans le téléphone, marquées SPÉCIMEN
@@ -1033,21 +1041,22 @@
     g.fillStyle = '#2B2B26'; g.textBaseline = 'top';
     function t(txt, x, y, size, bold, color) { g.font = (bold ? '700 ' : '400 ') + size + 'px Inter, Arial, sans-serif'; g.fillStyle = color || '#2B2B26'; g.fillText(txt, x, y); }
     function line(y, label, val) { t(label, 230, y, 13, false, '#64748B'); t(val, 230, y + 16, 19, true); }
+    var parts = String(P.name || 'Awa Ndiaye').trim().split(/\s+/), pre = (parts[0] || '').toUpperCase(), nomF = (parts.slice(1).join(' ') || parts[0] || '').toUpperCase(), ville = String(P.region || 'Thiès').toUpperCase();
     if (kind === 'recto') {
       t('DOCUMENT FICTIF', 24, 22, 15, true, '#2F6F6E'); t('Pièce d\'identité — démonstration XAMLE AGRI', 24, 42, 14, false, '#475569');
       g.fillStyle = '#d7dfdb'; g.fillRect(28, 90, 175, 220);
       g.fillStyle = '#9fb0a8'; g.beginPath(); g.arc(115, 165, 42, 0, 7); g.fill(); g.beginPath(); g.ellipse(115, 290, 75, 60, 0, Math.PI, 0); g.fill();
-      line(92, 'Prénom', 'AWA'); line(142, 'Nom', 'NDIAYE'); line(192, 'Né(e) le', '01/01/1990'); line(242, 'Lieu', 'THIÈS');
+      line(92, 'Prénom', pre); line(142, 'Nom', nomF); line(192, 'Né(e) le', '01/01/1990'); line(242, 'Lieu', ville);
     } else if (kind === 'verso') {
       t('DOCUMENT FICTIF — VERSO', 24, 22, 15, true, '#2F6F6E');
-      line(80, 'Adresse', 'MÉDINA FALL, THIÈS'); line(130, 'Délivrée le', '01/01/2024'); line(180, 'Expire le', '01/01/2034');
+      line(80, 'Adresse', 'MÉDINA FALL, ' + ville); line(130, 'Délivrée le', '01/01/2024'); line(180, 'Expire le', '01/01/2034');
       g.fillStyle = '#ffffff'; g.fillRect(20, 300, W - 40, 80);
       g.font = '700 20px monospace'; g.fillStyle = '#475569';
-      g.fillText('SPECIMEN<<<<<<<<<<<<<<<<<<<<<<<', 34, 312); g.fillText('NDIAYE<<AWA<<<<<<<<<<<<<<<<<<<<', 34, 344);
+      g.fillText('SPECIMEN<<<<<<<<<<<<<<<<<<<<<<<', 34, 312); g.fillText((nomF.replace(/\s+/g, '<') + '<<' + pre + '<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<').slice(0, 31), 34, 344);
     } else {
       t('DOCUMENT FICTIF', 28, 26, 14, true, '#2F6F6E');
-      g.textAlign = 'center'; t('CERTIFICAT DE RÉSIDENCE', W / 2, 80, 24, true); t('Commune de Thiès', W / 2, 116, 16, false, '#475569'); g.textAlign = 'left';
-      ['Le chef de quartier certifie que', 'Madame Awa NDIAYE', 'réside au quartier Médina Fall,', 'commune de Thiès.', '', 'Fait pour servir et valoir ce que de droit.']
+      g.textAlign = 'center'; t('CERTIFICAT DE RÉSIDENCE', W / 2, 80, 24, true); t('Commune de ' + (P.region || 'Thiès'), W / 2, 116, 16, false, '#475569'); g.textAlign = 'left';
+      ['Le chef de quartier certifie que', (P.name ? P.name.split(' ')[0] + ' ' + nomF : 'Madame Awa NDIAYE'), 'réside au quartier Médina Fall,', 'commune de ' + (P.region || 'Thiès') + '.', '', 'Fait pour servir et valoir ce que de droit.']
         .forEach(function (l, i) { t(l, 40, 190 + i * 32, i === 1 ? 20 : 17, i === 1); });
       t('Signature et cachet', 260, 520, 14, false, '#64748B');
       g.strokeStyle = '#2A7DA8'; g.lineWidth = 3; g.beginPath(); g.arc(330, 580, 34, 0, 7); g.stroke();
@@ -1059,14 +1068,19 @@
   }
   function fillDemoProfile() {
     var d = dossier();
-    d.membresCat = 'SEUL'; d.activite = ACTIVITES[0][0]; d.activites = [ACTIVITES[0][0]];
-    d.nom = 'Les Jardins d\'Awa'; d.commune = 'Thiès'; d.adresse = 'Quartier Médina Fall';
-    d.membres = [{ nom: 'Awa Ndiaye', tel: '77 000 12 34' }];
-    d.telPaiement = '77 000 12 34'; d.paiement = 'WAVE';
+    // Exemple rempli avec les informations du profil, pour rester cohérent partout
+    d.membresCat = catFromType(P.type) || 'SEUL';
+    var fil = (P.filieres || [])[0] || ACTIVITES[0][0];
+    d.activite = fil; d.activites = [fil];
+    d.nom = (appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : P.org) || (d.membresCat === 'SEUL' ? 'Ferme ' + (P.name || 'XAMLE') : 'GIE Sunu Koome');
+    d.commune = P.region || 'Thiès'; d.adresse = 'Quartier Médina Fall';
+    d.membres = [{ nom: P.name || 'Awa Ndiaye', tel: P.phone || '77 000 12 34' }];
+    if (d.membresCat !== 'SEUL') d.membres.push({ nom: 'Fatou Sarr', tel: '78 000 45 67' });
+    d.telPaiement = P.phone || '77 000 12 34'; d.paiement = 'WAVE';
     d.pieces = { 'cni-0-recto': specimenImage('recto'), 'cni-0-verso': specimenImage('verso'), autre: specimenImage('certificat') };
     d.autorisation = false; d.consentDonnees = false;
     renderDossier(); afterRender(); saveNow();
-    showToast('Profil d\'Awa chargé : touchez « Suivant » pour parcourir le dossier.');
+    showToast('Exemple rempli avec votre profil : touchez « Suivant » pour parcourir le dossier.');
   }
 
   // ---------- Envoi réel à l'espace conseiller (Supabase) ----------
@@ -1394,7 +1408,7 @@
         '<div class="p-4 rounded-2xl bg-xamle-bg border-2 border-xamle-green/40 space-y-3">' +
           '<div class="flex items-center justify-between border-b border-slate-200 pb-2"><div><p class="text-[11px] font-bold uppercase text-slate-500">Exemple d\'attestation — sans valeur</p><h2 class="text-[13px] font-extrabold">ATTESTATION D\'IMMATRICULATION</h2></div><i data-lucide="qr-code" class="w-9 h-9 text-xamle-green"></i></div>' +
           '<dl class="space-y-1.5 text-[13px]">' +
-            row('Dénomination', esc((appState.orgName || 'Votre structure').toUpperCase())) +
+            row('Dénomination', esc(structName().toUpperCase())) +
             row('Forme juridique', esc(f.recommendedEntity)) +
             row('NINEA', '<span class="text-xamle-green">' + esc(f.ninea) + '</span>') +
             row('RCCM', '<span class="text-xamle-blue">' + esc(f.rccm) + '</span>') +
@@ -2922,6 +2936,25 @@
     if (appState.currentTab === 'formalisation' && appState.openGuide) { renderGuide(appState.openGuide); icons(); }
     else switchTab(appState.currentTab);
   }
+
+  // Ancien exemple « Les Jardins d'Awa » resté sur le téléphone : on le remet aux couleurs du profil
+  (function () {
+    var d = appState.dossier;
+    if (!d || d.nom !== 'Les Jardins d\'Awa' || /awa/i.test(P.name || '')) return;
+    d.nom = (appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : P.org) || d.nom;
+    var oldCat = d.membresCat;
+    d.membresCat = catFromType(P.type) || d.membresCat;
+    if (d.membresCat !== oldCat) delete d.numeros;
+    d.commune = P.region || d.commune;
+    var wasDemo = !!(d.membres && d.membres[0] && d.membres[0].nom === 'Awa Ndiaye');
+    if (wasDemo) d.membres[0] = { nom: P.name, tel: P.phone || d.membres[0].tel };
+    if (d.membresCat !== 'SEUL' && (d.membres || []).length < 2) d.membres.push({ nom: 'Fatou Sarr', tel: '78 000 45 67' });
+    if (wasDemo && d.pieces && d.pieces['cni-0-recto']) {
+      d.pieces['cni-0-recto'] = specimenImage('recto'); d.pieces['cni-0-verso'] = specimenImage('verso');
+      if (d.pieces.autre) d.pieces.autre = specimenImage('certificat');
+    }
+    saveNow();
+  })();
 
   renderHeader();
   updateModeLabel();
