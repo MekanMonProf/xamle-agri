@@ -25,7 +25,7 @@
   function mapOpportunity(o) {
     return {
       id: o.id, type: o.type, status: o.statut, title: o.titre, org: o.organisme,
-      regions: o.regions || [], filieres: o.filieres || [], amount: o.montant || '', deadline: o.date_limite || '',
+      regions: o.regions || [], filieres: (o.filieres || []).map(fil), amount: o.montant || '', deadline: o.date_limite || '',
       conditions: o.conditions || [], docs: o.pieces || [], link: o.lien || '#', source: o.source || ''
     };
   }
@@ -45,7 +45,7 @@
   }
   function mapStock(p) {
     return {
-      id: p.id, category: p.filiere, title: p.produit, seller: p.vendeur, region: p.region || '',
+      id: p.id, category: fil(p.filiere), title: fil(p.produit), seller: p.vendeur, region: p.region || '',
       stock: p.quantite, unit: p.unite, price: p.prix, formalized: p.formalise,
       availability: p.disponibilite || '', icon: p.icone || 'sprout',
       badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green', demo: !!p.demo,
@@ -54,6 +54,8 @@
   }
 
   // Le jeton secret d'une offre n'est jamais lu par l'application
+  // « Pisciculture » s'affiche désormais « Poissonnerie »
+  function fil(x) { return x === 'Pisciculture' ? 'Poissonnerie' : x; }
   var STOCK_COLS = 'id,filiere,produit,vendeur,region,quantite,unite,prix,formalise,disponibilite,icone,couleur,demo,cree_le,photo';   // le numéro du vendeur n'est donné qu'après son accord
 
   // Seulement les offres du Marché (rafraîchies à l'ouverture du Marché)

@@ -429,7 +429,7 @@
   // Chaque étape et chaque choix a son image, pour ceux qui lisent peu
   var STEP_ICONS = ['users', 'user-pen', 'camera', 'send'];
   var ACTIVITES = [['Maraîchage', 'carrot'], ['Fruits', 'apple'], ['Céréales locales', 'wheat'], ['Élevage', 'beef'], ['Aviculture', 'bird'],
-    ['Pisciculture', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
+    ['Poissonnerie', 'fish'], ['Apiculture', 'flower-2'], ['Transformation', 'cooking-pot']];
 
   // Plusieurs activités possibles : d.activites (liste) et d.activite (texte « A, B » pour les écrans et documents)
   function activitesOf(d) { return d.activites || (d.activite ? String(d.activite).split(', ').filter(Boolean) : []); }
@@ -444,7 +444,7 @@
   // Photo réelle de chaque activité (assets/img/act/<nom>.jpg), à la place de l'icône
   function actSlug(name) { return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0]; }
   var ACT_PHOTOS = ['maraichage', 'fruits', 'cereales', 'elevage', 'aviculture', 'pisciculture', 'apiculture', 'transformation'];
-  function actImgSrc(name) { var k = actSlug(name); return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215e' : null; }
+  function actImgSrc(name) { var k = actSlug(name); if (k === 'poissonnerie') k = 'pisciculture'; return ACT_PHOTOS.indexOf(k) >= 0 ? 'assets/img/act/' + k + '.jpg?v=20261215e' : null; }
   function actPhoto(a, on) {
     var src = actImgSrc(a[0]);
     if (!src) return '<span class="w-12 h-12 rounded-full flex items-center justify-center ' + (on ? 'bg-xamle-green text-white' : 'bg-amber-50 text-amber-800') + '"><i data-lucide="' + a[1] + '" class="w-6 h-6"></i></span>';
@@ -485,7 +485,7 @@
     'st-PETIT': 'Nous sommes 2 à 10.',
     'st-GRAND': 'Plus de 10 membres.',
     'act-maraichage': 'Maraîchage.', 'act-fruits': 'Fruits : mangues, agrumes, bananes.', 'act-cereales': 'Céréales locales.', 'act-elevage': 'Élevage.', 'act-aviculture': 'Aviculture.',
-    'act-pisciculture': 'Pisciculture.', 'act-apiculture': 'Apiculture.', 'act-transformation': 'Transformation.',
+    'act-pisciculture': 'Poissonnerie.', 'act-poissonnerie': 'Poissonnerie.', 'act-apiculture': 'Apiculture.', 'act-transformation': 'Transformation.',
     'acc-mandat': 'Première case : le mandat. Vous donnez à XAMLE AGRI le droit de faire, en votre nom, les démarches de formalisation auprès des administrations. Vous certifiez que vos informations et vos documents sont exacts.',
     'acc-donnees': 'Deuxième case : vos données personnelles. Vous acceptez que XAMLE AGRI utilise votre identité, votre téléphone, votre adresse et les photos de vos pièces seulement pour ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles.',
     'q-accord': 'Votre accord. Cochez les deux cases. La première donne à XAMLE AGRI le droit de faire les démarches à votre place. La deuxième accepte que vos informations servent seulement à ces démarches, comme le prévoit la loi sénégalaise sur les données personnelles. Vous pouvez demander à les voir, les corriger ou les supprimer.',
@@ -499,7 +499,7 @@
     'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
     'h-dossier': 'Mes documents : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
-    'h-vendre': 'Marché : voici les offres des autres vendeurs. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
+    'h-vendre': 'Marché. Dans Achats : les produits des autres vendeurs. Dans Ventes : vos produits. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
     'h-conseiller': 'Mon conseiller : un conseiller XAMLE AGRI vous aide par téléphone ou sur WhatsApp.',
     'h-aide': 'Orientation : les appels à candidature, et un service d\'assistance payant pour remplir votre demande.',
     'v-produit': 'Que voulez-vous vendre ? Touchez l\'image de votre produit, puis prenez-le en photo. Vous pouvez aussi le filmer.',
@@ -507,10 +507,10 @@
     'v-prix': 'Quel est votre prix pour un kilo ? Touchez plus ou moins.',
     'v-publier': 'Vérifiez votre offre, puis touchez Publier. Les acheteurs pourront vous contacter.',
     'm-interesse': 'Combien voulez-vous acheter ? Touchez plus ou moins, puis touchez le bouton vert « Envoyer ma demande ».',
-    'm-demande': 'Un acheteur est intéressé par votre offre. Ouvrez Mes offres, puis touchez Accepter pour lui donner votre numéro.',
+    'm-demande': 'Un acheteur est intéressé par votre offre. Ouvrez Ventes, puis touchez Accepter pour lui donner votre numéro.',
     'm-acceptee': 'Bonne nouvelle : le vendeur a accepté votre demande. Touchez Appeler pour le joindre.',
     'v-publie': 'Bravo ! Votre offre est publiée. Les acheteurs peuvent maintenant la voir.',
-    'o-titre': 'Mes offres : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.',
+    'o-titre': 'Ventes : voici les produits que vous vendez. Quand un produit est vendu, touchez Retirer.',
     'md-titre': 'Votre structure est formalisée. Voici vos numéros, vos attestations, vos cartes, les structures qui peuvent vous accompagner et les offres des partenaires.',
     'mc-titre': 'Mes cartes. D\'abord la carte de commerçant, ensuite la carte import-export. Touchez une carte pour écouter comment l\'obtenir.',
     'carte-commercant': 'Carte de commerçant. Elle permet de vendre vos produits en règle, au marché, en gros et aux entreprises. Il faut d\'abord le registre du commerce et le NINEA. Préparez la copie de votre carte d\'identité, un certificat de résidence et un extrait de casier judiciaire. Allez à la Chambre de commerce de votre région. Si vous avez déjà la carte, touchez le bouton vert pour la prendre en photo. Sinon, touchez le bouton du dessous : votre conseiller vous aide.',
@@ -917,7 +917,7 @@
     return appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : (P.org || P.type);
   }
   // Statut du dossier déduit du profil (GIE, coopérative, producteur seul)
-  function catFromType(t) { return t === 'GIE' ? 'PETIT' : t === 'COOPERATIVE' ? 'GRAND' : t === 'PRODUCTEUR' ? 'SEUL' : ''; }
+  function catFromType(t) { t = String(t || '').toUpperCase().replace('É', 'E'); return t === 'GIE' ? 'PETIT' : t === 'COOPERATIVE' ? 'GRAND' : t === 'PRODUCTEUR' ? 'SEUL' : ''; }
   // Nom vu par les acheteurs sur le Marché : nom affiché s'il existe, sinon le nom de la structure
   function sellerName() { return (P.marketName || '').trim() || structName() || P.name; }
   function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
@@ -1554,7 +1554,7 @@
         segmented([['PRODUITS', 'Produits & récoltes'], ['SERVICES', 'Services techniques']], appState.b2bSubTab, 'setB2BSubTab') +
         (isProducts ?
           '<div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">' +
-            ['TOUS', 'Maraîchage', 'Pisciculture', 'Aviculture', 'Apiculture', 'Transformation'].map(function (c) {
+            ['TOUS', 'Maraîchage', 'Poissonnerie', 'Aviculture', 'Apiculture', 'Transformation'].map(function (c) {
               var on = appState.b2bCategoryFilter === c;
               return '<button type="button" aria-pressed="' + on + '" onclick="setB2BCat(\'' + c + '\')" class="filter-chip ' + (on ? 'is-on' : '') + '">' + (c === 'TOUS' ? 'Toutes filières' : c) + '</button>';
             }).join('') +
@@ -1588,8 +1588,8 @@
   function setB2BCat(v) { appState.b2bCategoryFilter = v; renderB2B(); afterRender(); }
 
   function openPublishStockModal() {
-    var fil = P.filieres.filter(function (f) { return ['Maraîchage', 'Aviculture', 'Pisciculture', 'Transformation', 'Apiculture'].indexOf(f) !== -1; });
-    var cats = fil.length ? fil : ['Maraîchage', 'Aviculture', 'Pisciculture', 'Transformation', 'Apiculture'];
+    var fil = P.filieres.filter(function (f) { return ['Maraîchage', 'Aviculture', 'Poissonnerie', 'Transformation', 'Apiculture'].indexOf(f) !== -1; });
+    var cats = fil.length ? fil : ['Maraîchage', 'Aviculture', 'Poissonnerie', 'Transformation', 'Apiculture'];
     openModal(
       '<form class="space-y-4" onsubmit="publishNewProduct(event)">' +
         '<div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Publier un stock</h2>' + closeBtn() + '</div>' +
@@ -1861,8 +1861,8 @@
       ['user-round', 'bg-slate-100 text-slate-700', 'Mon profil', 'Le bonhomme, ou votre photo, en haut à droite : votre profil.']
     ] },
     { titre: 'Le marché', items: [
-      ['store', 'bg-xamle-green text-white', 'Offres des autres', 'La boutique : les produits que les autres vendeurs proposent.'],
-      ['package', 'bg-xamle-blue text-white', 'Mes offres', 'Le colis : les produits que vous vendez.'],
+      ['store', 'bg-xamle-green text-white', 'Achats', 'La boutique : les produits que les autres vendeurs proposent, pour acheter.'],
+      ['package', 'bg-xamle-blue text-white', 'Ventes', 'Le colis : les produits que vous vendez.'],
       ['hand', 'bg-xamle-green text-white', 'Je suis intéressé', 'La main levée : dire au vendeur que vous voulez acheter son produit.']
     ] },
     { titre: 'Les papiers', items: [
@@ -2535,8 +2535,8 @@
           return '<button type="button" onclick="setMarketTab(\'' + id + '\')" aria-pressed="' + on + '" class="relative flex flex-col items-center gap-1 py-3 rounded-2xl ' + (on ? (id === 'mes' ? 'bg-xamle-blue' : 'bg-xamle-green') + ' text-white' : (id === 'mes' ? 'text-xamle-blue' : 'text-xamle-green')) + '"><i data-lucide="' + icon + '" class="w-7 h-7"></i><span class="text-[14.5px] font-extrabold">' + label + '</span>' + (extra || '') + '</button>';
         };
         return '<div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-3xl bg-white border-2 border-slate-200">' +
-          t('autres', 'store', 'Offres des autres') +
-          t('mes', 'package', 'Mes offres' + (mine ? ' (' + mine + ')' : ''), pend ? '<span class="absolute top-1.5 right-2 min-w-[26px] h-[26px] px-1.5 rounded-full bg-red-600 text-white text-[13px] font-extrabold flex items-center justify-center">' + pend + '</span>' : '') +
+          t('autres', 'store', 'Achats') +
+          t('mes', 'package', 'Ventes' + (mine ? ' (' + mine + ')' : ''), pend ? '<span class="absolute top-1.5 right-2 min-w-[26px] h-[26px] px-1.5 rounded-full bg-red-600 text-white text-[13px] font-extrabold flex items-center justify-center">' + pend + '</span>' : '') +
         '</div>';
       })() +
       (appState.marketTab === 'mes' ? myOfferCards() : (
@@ -2589,7 +2589,7 @@
         '<div class="p-5 rounded-3xl bg-xamle-green text-white text-center space-y-2"><span class="w-16 h-16 mx-auto rounded-full bg-white/20 flex items-center justify-center"><i data-lucide="party-popper" class="w-8 h-8"></i></span>' +
         '<p class="text-[19px] font-extrabold">' + ((s2.published || 1) > 1 ? s2.published + ' offres publiées !' : 'Offre publiée !') + '</p><p class="text-[13.5px] opacity-90">Les acheteurs et les autres vendeurs peuvent la voir dans le Marché.</p>' +
         '<div class="flex justify-center">' + sayBtn('v-publie') + '</div></div>' +
-        '<button type="button" onclick="showMyOffers()" class="btn-primary w-full gap-2"><i data-lucide="shopping-basket" class="w-5 h-5"></i>Voir mes offres</button>' +
+        '<button type="button" onclick="showMyOffers()" class="btn-primary w-full gap-2"><i data-lucide="shopping-basket" class="w-5 h-5"></i>Voir mes ventes</button>' +
         '<button type="button" onclick="' + (isSimple() ? 'openMarket(\'autres\')' : 'sellDone()') + '" class="btn-outline w-full gap-2"><i data-lucide="store" class="w-5 h-5"></i>Retour au marché</button></div>';
       return;
     }
@@ -2883,7 +2883,7 @@
     var list = appState.publishedProducts || [];
     $('main-content').innerHTML = '<div class="space-y-3.5">' +
       '<div class="flex items-center gap-2"><button type="button" onclick="closeOffers()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-        '<h1 class="flex-1 text-[17px] font-extrabold">Mes offres <span class="text-slate-500 font-bold">(' + list.length + ')</span></h1>' + sayBtn('o-titre') + '</div>' +
+        '<h1 class="flex-1 text-[17px] font-extrabold">Mes ventes <span class="text-slate-500 font-bold">(' + list.length + ')</span></h1>' + sayBtn('o-titre') + '</div>' +
       myOfferCards() +
       '<button type="button" onclick="startSell()" class="btn-primary w-full gap-2"><i data-lucide="plus" class="w-5 h-5"></i>Vendre un autre produit</button>' +
     '</div>';
@@ -2955,6 +2955,23 @@
     if (wasDemo && d.pieces && d.pieces['cni-0-recto']) {
       d.pieces['cni-0-recto'] = specimenImage('recto'); d.pieces['cni-0-verso'] = specimenImage('verso');
       if (d.pieces.autre) d.pieces.autre = specimenImage('certificat');
+    }
+    saveNow();
+  })();
+
+  // Structure formalisée : le profil reprend les activités et la région du dossier (une seule vérité)
+  (function () {
+    var d = appState.dossier; if (!d) return;
+    if (d.activites) d.activites = Store.normFilieres(d.activites);
+    if (d.activite) d.activite = Store.normFilieres(String(d.activite).split(', ')).join(', ');
+    if (!d.envoyeLe) return;
+    var acts = d.activites && d.activites.length ? d.activites : String(d.activite || '').split(', ').filter(Boolean);
+    var regions = ((window.XAMLE_DATA || {}).regions || []);
+    var reg = d.commune && (!regions.length || regions.indexOf(d.commune) !== -1) ? d.commune : P.region;
+    var cur = Store.get(), pr = cur.profile || {};
+    if (acts.length && (acts.join('|') !== (pr.filieres || []).join('|') || reg !== pr.region)) {
+      pr.filieres = acts.slice(); pr.region = reg; P.filieres = acts.slice(); P.region = reg;
+      Store.set({ profile: pr });
     }
     saveNow();
   })();

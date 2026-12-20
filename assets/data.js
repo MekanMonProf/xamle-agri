@@ -23,7 +23,7 @@ window.XAMLE_DATA = {
         "Céréales locales",
         "Élevage",
         "Aviculture",
-        "Pisciculture",
+        "Poissonnerie",
         "Apiculture",
         "Transformation"
     ],
@@ -241,7 +241,7 @@ window.XAMLE_DATA = {
             "acronym": "ANA",
             "name": "Agence nationale de l'aquaculture",
             "category": "ENCADREMENT",
-            "tag": "Pisciculture",
+            "tag": "Poissonnerie",
             "desc": "Favorise le développement de l'aquaculture : conception des projets, encadrement technique et suivi des pisciculteurs.",
             "eligibility": "Producteurs, GIE et entreprises de pisciculture.",
             "docs": [
@@ -421,7 +421,7 @@ window.XAMLE_DATA = {
                 "Céréales locales",
                 "Élevage",
                 "Aviculture",
-                "Pisciculture",
+                "Poissonnerie",
                 "Transformation"
             ],
             "amount": "4 000 à 20 000 € (≈ 2,6 à 13,1 millions FCFA)",
@@ -462,7 +462,7 @@ window.XAMLE_DATA = {
                 "Céréales locales",
                 "Élevage",
                 "Transformation",
-                "Pisciculture",
+                "Poissonnerie",
                 "Apiculture"
             ],
             "amount": "Jusqu'à 3 000 000 FCFA",
@@ -523,7 +523,7 @@ window.XAMLE_DATA = {
             "filieres": [
                 "Maraîchage",
                 "Élevage",
-                "Pisciculture",
+                "Poissonnerie",
                 "Transformation"
             ],
             "amount": "Hébergement, équipements, formation, mentorat (pas de subvention en numéraire)",
@@ -559,7 +559,7 @@ window.XAMLE_DATA = {
         },
         {
             "id": "prod2",
-            "category": "Pisciculture",
+            "category": "Poissonnerie",
             "title": "Tilapia Frais Calibré (450g+)",
             "seller": "Ferme Piscicole Walo Aqua (fictif)",
             "region": "Richard-Toll (Saint-Louis)",

@@ -143,10 +143,22 @@
         r.disabled = !!want && r.value !== want;
         if (r.disabled) r.parentNode.style.opacity = '0.45';
       });
-      var note = document.createElement('p');
-      note.className = 'text-[12.5px] text-slate-600';
-      note.textContent = 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.';
-      f.org.parentNode.appendChild(note);
+      var addNote = function (el, txt) {
+        var n = document.createElement('p'); n.className = 'text-[12.5px] text-slate-600'; n.textContent = txt; el.appendChild(n);
+      };
+      addNote(f.org.parentNode, 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.');
+      // Filières = activités du dossier ; région = celle du dossier
+      var acts = S.normFilieres(dz.activites && dz.activites.length ? dz.activites : String(dz.activite || '').split(', '));
+      var filBoxes = f.querySelectorAll('input[name="filieres[]"]');
+      if (acts.length) Array.prototype.forEach.call(filBoxes, function (c) {
+        c.checked = acts.indexOf(c.value) !== -1; c.disabled = true;
+        if (!c.checked) c.parentNode.style.opacity = '0.45';
+      });
+      var regOpts = Array.prototype.map.call(f.region.options, function (o) { return o.value || o.text; });
+      if (dz.commune && regOpts.indexOf(dz.commune) !== -1) f.region.value = dz.commune;
+      f.region.disabled = true; f.region.classList.add('bg-slate-100');
+      addNote(f.region.parentNode, 'Région de votre structure formalisée. Pour la changer, contactez votre conseiller.');
+      if (filBoxes.length) addNote(filBoxes[0].closest('fieldset'), 'Activités de votre dossier formalisé. Pour les changer, contactez votre conseiller.');
     }
     if (p && p.marketName) f.marketName.value = p.marketName;
 
@@ -174,6 +186,9 @@
         if (org) state.dossier.nom = org;
         var cat = { PRODUCTEUR: 'SEUL', GIE: 'PETIT', COOPERATIVE: 'GRAND' }[typeEl.value];
         if (cat) state.dossier.membresCat = cat;
+        // … et les mêmes activités et la même région
+        state.dossier.activites = fil.slice(); state.dossier.activite = fil.join(', ');
+        state.dossier.commune = f.region.value;
       }
       S.set({ profile: profile, state: state });
       // Vérifie que le téléphone a bien enregistré (mémoire pleine = rien n'est gardé)

@@ -77,6 +77,7 @@
       var out = [];
       (list || []).forEach(function (f) {
         if (f === 'Arachide' || f === 'Riz' || f === 'Mil') f = 'Céréales locales';
+        if (f === 'Pisciculture') f = 'Poissonnerie';
         if (out.indexOf(f) === -1) out.push(f);
       });
       return out;
