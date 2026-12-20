@@ -115,22 +115,6 @@
       };
       fr.readAsDataURL(file);
     }
-    // Structure déjà formalisée : le nom et le statut viennent du dossier envoyé (cohérence avec « Mes documents »)
-    var dz = (st.state && st.state.dossier) || null, locked = !!(dz && dz.envoyeLe && dz.nom);
-    var typeFromCat = { SEUL: 'PRODUCTEUR', PETIT: 'GIE', GRAND: 'COOPERATIVE' };
-    if (locked) {
-      f.org.value = dz.nom; f.org.readOnly = true; f.org.classList.add('bg-slate-100');
-      var want = typeFromCat[dz.membresCat];
-      Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) {
-        if (want) r.checked = r.value === want;
-        r.disabled = !!want && r.value !== want;
-      });
-      var note = document.createElement('p');
-      note.className = 'text-[12.5px] text-slate-600';
-      note.textContent = 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.';
-      f.org.parentNode.appendChild(note);
-    }
-    if (p && p.marketName) f.marketName.value = p.marketName;
     ['photo', 'logo'].forEach(function (k) {
       var inp = document.getElementById(k + '-in');
       document.getElementById(k + '-pick').addEventListener('click', function () { inp.click(); });
@@ -148,6 +132,23 @@
       document.getElementById('profil-submit').textContent = 'Enregistrer';
       document.getElementById('profil-back').setAttribute('href', 'app.html');
     }
+    // Structure déjà formalisée : le nom et le statut viennent du dossier envoyé (cohérence avec « Mes documents »)
+    var dz = (st.state && st.state.dossier) || null, locked = !!(dz && dz.envoyeLe && dz.nom);
+    var typeFromCat = { SEUL: 'PRODUCTEUR', PETIT: 'GIE', GRAND: 'COOPERATIVE' };
+    if (locked) {
+      f.org.value = dz.nom; f.org.readOnly = true; f.org.classList.add('bg-slate-100');
+      var want = typeFromCat[dz.membresCat];
+      Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) {
+        if (want) r.checked = r.value === want;
+        r.disabled = !!want && r.value !== want;
+        if (r.disabled) r.parentNode.style.opacity = '0.45';
+      });
+      var note = document.createElement('p');
+      note.className = 'text-[12.5px] text-slate-600';
+      note.textContent = 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.';
+      f.org.parentNode.appendChild(note);
+    }
+    if (p && p.marketName) f.marketName.value = p.marketName;
 
     f.addEventListener('submit', function (e) {
       e.preventDefault();

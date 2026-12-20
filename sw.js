@@ -1,6 +1,6 @@
 /* XAMLE AGRI — service worker : installation et fonctionnement hors connexion.
  * Changez VERSION à chaque mise à jour pour forcer le rafraîchissement du cache. */
-var VERSION = 'xamle-v20261220b';
+var VERSION = 'xamle-v20261220c';
 var LOGOS = 'xamle-logos-v1';
 var CORE = [
   './', './index.html', './code.html', './profil.html', './app.html', './manifest.webmanifest',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', function (e) {
   }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   var url = new URL(req.url);
-  var key = url.origin + url.pathname; // ignore ?v=... pour le cache
+  var key = url.origin + url.pathname + (req.mode === 'navigate' ? '' : url.search); // ?v=... : une nouvelle version est rechargée
 
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (res) {
@@ -52,7 +52,7 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  e.respondWith(caches.match(key).then(function (cached) {
+  e.respondWith(caches.match(key).then(function (c) { return c || (url.search ? undefined : caches.match(url.origin + url.pathname)); }).then(function (cached) {
     var network = fetch(req).then(function (res) {
       if (res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(key, copy); }); }
       return res;
