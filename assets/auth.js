@@ -130,6 +130,7 @@
       note.textContent = 'Nom et statut de votre structure formalisée. Pour les changer, contactez votre conseiller.';
       f.org.parentNode.appendChild(note);
     }
+    if (p && p.marketName) f.marketName.value = p.marketName;
     ['photo', 'logo'].forEach(function (k) {
       var inp = document.getElementById(k + '-in');
       document.getElementById(k + '-pick').addEventListener('click', function () { inp.click(); });
@@ -163,7 +164,7 @@
       Object.keys(errors).forEach(function (k) { showError(document.getElementById('err-' + k), errors[k]); });
       if (Object.keys(errors).some(function (k) { return errors[k]; })) return;
 
-      var profile = { name: name, type: typeEl.value, org: org, region: f.region.value, filieres: fil, phone: st.phone || '', lang: st.lang || 'FR', photo: imgs.photo, logo: imgs.logo };
+      var profile = { name: name, type: typeEl.value, org: org, region: f.region.value, filieres: fil, phone: st.phone || '', lang: st.lang || 'FR', photo: imgs.photo, logo: imgs.logo, marketName: f.marketName.value.trim().slice(0, 40) };
       var cur = S.get();
       var state = cur.state || S.defaultState(profile);
       state.orgName = org || 'Votre structure';

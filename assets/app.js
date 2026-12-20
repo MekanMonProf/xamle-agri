@@ -14,7 +14,7 @@
   var X = {
     profile: {
       name: pr.name, firstName: pr.name.trim().split(/\s+/)[0], type: D.profileTypes[pr.type] || pr.type,
-      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone, lang: pr.lang || stored.lang || 'FR', photo: pr.photo || '', logo: pr.logo || ''
+      org: pr.org, region: pr.region, filieres: Store.normFilieres(pr.filieres), phone: pr.phone, lang: pr.lang || stored.lang || 'FR', photo: pr.photo || '', logo: pr.logo || '', marketName: pr.marketName || ''
     },
     state: stored.state || Store.defaultState(pr),
     sae: D.sae, saeCategories: D.saeCategories, guides: D.guides, opportunities: D.opportunities,
@@ -918,6 +918,8 @@
   }
   // Statut du dossier déduit du profil (GIE, coopérative, producteur seul)
   function catFromType(t) { return t === 'GIE' ? 'PETIT' : t === 'COOPERATIVE' ? 'GRAND' : t === 'PRODUCTEUR' ? 'SEUL' : ''; }
+  // Nom vu par les acheteurs sur le Marché : nom affiché s'il existe, sinon le nom de la structure
+  function sellerName() { return (P.marketName || '').trim() || structName() || P.name; }
   function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
   // Numéros NINEA et RCCM (spécimens de démonstration, fixés une fois pour le dossier)
   function dossierNumbers(d) {
@@ -1604,7 +1606,7 @@
     ev.preventDefault();
     var p = {
       id: 'mine-' + Date.now(), category: $('np-cat').value, title: $('np-title').value.trim() || 'Produit agricole',
-      seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region, stock: parseInt($('np-qty').value, 10) || 1,
+      seller: sellerName() + ' (votre offre)', region: P.region, stock: parseInt($('np-qty').value, 10) || 1,
       unit: 'Kg', price: parseInt($('np-price').value, 10) || 1, formalized: appState.formalization.paid,
       availability: 'Nouveau • Disponible', icon: 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green'
     };
@@ -2459,7 +2461,7 @@
     var prods = s2.cats.map(function (cat, n) {
       var act = ACTIVITES.filter(function (a) { return a[0] === cat; })[0], it = sellItem(s2, cat);
       var prod = {
-        id: 'mine-' + stamp + '-' + n, category: cat, title: cat, seller: (appState.orgName || P.name) + ' (votre offre)', region: P.region,
+        id: 'mine-' + stamp + '-' + n, category: cat, title: cat, seller: sellerName() + ' (votre offre)', region: P.region,
         stock: it.qty, unit: 'Kg', price: it.price, formalized: isFormalized(),
         availability: 'Nouveau • Disponible', icon: act ? act[1] : 'sprout', badgeBg: 'bg-xamle-greenPale text-xamle-green',
         photo: s2.photo || null, hasVideo: !!vid, mine: true
@@ -2492,7 +2494,7 @@
     if (!window.XamleRemote || !window.XamleRemote.publishOffer || prod.remote) return;
     shrinkPhoto(prod.photo, 480, 0.6).then(function (ph) {
       return window.XamleRemote.publishOffer({
-        filiere: prod.category, produit: prod.title, vendeur: appState.orgName && appState.orgName !== 'Votre structure' ? appState.orgName : P.name,
+        filiere: prod.category, produit: prod.title, vendeur: sellerName(),
         region: P.region || '', quantite: prod.stock, prix: prod.price, formalise: !!prod.formalized,
         icone: prod.icon, telephone: P.phone || '', photo: ph
       });
@@ -2558,7 +2560,7 @@
           })() +
         '</div>';
       }).join('') : '<p class="text-[13px] text-slate-500 card">Pas encore d\'offre d\'autres vendeurs. Elles apparaîtront ici dès qu\'ils publieront.</p>'))) +
-      sellFab() +
+      '<div class="h-16" aria-hidden="true"></div>' + sellFab() +
     '</div>';
   }
   function bigStepper(k, value, unit, step) {
@@ -2860,7 +2862,8 @@
           mediaCarousel(o.photo, o.hasVideo ? { id: o.id } : null, 'h-44') +
           '<div class="flex items-center gap-3"><span class="w-14 h-14 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-7 h-7"></i></span>' +
             '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' +
-            '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
+            '<span class="inline-flex items-center gap-1 mt-1 text-[11.5px] font-bold text-xamle-green"><i data-lucide="circle-check" class="w-3.5 h-3.5"></i>En ligne</span>' +
+            '<span class="block text-[11.5px] text-slate-500">Les acheteurs voient : ' + esc(String(o.seller || sellerName()).replace(' (votre offre)', '')) + '</span></span>' + sayBtn('o-' + o.id, say) + '</div>' +
           '<div class="grid grid-cols-2 gap-2">' + recapTile('scale', 'Quantité', Number(o.stock).toLocaleString('fr-FR') + ' kilos') + recapTile('coins', 'Prix', Number(o.price).toLocaleString('fr-FR') + ' FCFA / kilo') + '</div>' +
           receivedBlock(o) +
           (asking
