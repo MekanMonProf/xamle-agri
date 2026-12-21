@@ -6,6 +6,42 @@
   if (!S.guard(page)) return;
   var st = S.get();
 
+  /* ---------- Vrai SMS (Supabase Auth + Orange) ----------
+   * SMS_REEL = false : démo, le code s'affiche à l'écran.
+   * Pour tester le vrai SMS avant de basculer : ouvrir index.html?sms=1
+   * (et ?sms=0 pour revenir à la démo). */
+  var SMS_REEL = false;
+  var SB_URL = 'https://clusojatwxulsstxlggr.supabase.co';
+  var SB_KEY = 'sb_publishable_NjGgpWh0QLjZ0Q9TrdQUMQ_pGonbzh9';
+  var q = location.search;
+  if (/[?&]sms=1/.test(q)) st = S.set({ smsReel: true });
+  if (/[?&]sms=0/.test(q)) st = S.set({ smsReel: false });
+  function reel() { var v = S.get().smsReel; return v === undefined ? SMS_REEL : !!v; }
+  function intl(phone) { return '+221' + String(phone || '').replace(/\D/g, '').slice(-9); }
+  function sbAuth(path, body) {
+    return fetch(SB_URL + '/auth/v1/' + path, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.msg || j.message || j.error_description || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+  function sendSms(phone) { return sbAuth('otp', { phone: intl(phone), channel: 'sms' }); }
+  function smsErr(e) {
+    if (e && e.status === 429) return 'Trop de demandes. Attendez une minute puis réessayez.';
+    if (!navigator.onLine) return 'Pas de connexion internet. Réessayez quand le réseau revient.';
+    return "Le SMS n'a pas pu partir. Réessayez dans un instant.";
+  }
+  function busy(btn, on, txt) {
+    if (!btn) return;
+    if (on) { btn.dataset.txt = btn.textContent; btn.textContent = txt; btn.disabled = true; btn.style.opacity = '.6'; }
+    else { btn.textContent = btn.dataset.txt || btn.textContent; btn.disabled = false; btn.style.opacity = ''; }
+  }
+
   function showError(el, msg) {
     if (!el) return;
     el.textContent = msg;
@@ -43,6 +79,15 @@
         tel.focus();
         return;
       }
+      if (reel()) {
+        var btn = form.querySelector('button[type=submit]');
+        showError(err, ''); busy(btn, true, 'Envoi du SMS…');
+        sendSms(d).then(function () {
+          S.set({ phone: S.formatPhone(d), lang: lang, otp: null, smsSent: true, otpTime: Date.now(), otpAttempts: 0 });
+          location.href = 'code.html';
+        }).catch(function (ex) { busy(btn, false); showError(err, smsErr(ex)); });
+        return;
+      }
       S.set({ phone: S.formatPhone(d), lang: lang, otp: String(Math.floor(100000 + Math.random() * 900000)), otpTime: Date.now(), otpAttempts: 0 });
       location.href = 'code.html';
     });
@@ -57,8 +102,19 @@
     var inputs = Array.prototype.slice.call(document.querySelectorAll('.otp-input'));
     otpEl.textContent = st.otp;
     phoneEl.textContent = st.phone || '';
+    var REEL = reel();
+    if (REEL) { var dn = otpEl.closest('.demo-note'); if (dn) dn.classList.add('hidden'); }
 
     document.getElementById('resend').addEventListener('click', function () {
+      if (REEL) {
+        var rb = this; showError(errEl, ''); busy(rb, true, 'Envoi…');
+        sendSms(st.phone).then(function () {
+          busy(rb, false); S.set({ otpTime: Date.now(), otpAttempts: 0 });
+          showError(infoEl, 'Nouveau code envoyé par SMS.');
+          inputs.forEach(function (i) { i.value = ''; }); inputs[0].focus();
+        }).catch(function (ex) { busy(rb, false); showError(errEl, smsErr(ex)); });
+        return;
+      }
       st = S.set({ otp: String(Math.floor(100000 + Math.random() * 900000)), otpTime: Date.now(), otpAttempts: 0 });
       otpEl.textContent = st.otp;
       showError(errEl, '');
@@ -74,8 +130,24 @@
       var attempts = (st.otpAttempts || 0) + 1;
       S.set({ otpAttempts: attempts });
       showError(infoEl, '');
-      if (attempts > 5) { S.set({ otp: null }); location.replace('index.html'); return; }
+      if (attempts > 5) { S.set({ otp: null, smsSent: false }); location.replace('index.html'); return; }
       if (Date.now() - (st.otpTime || 0) > 600000) { showError(errEl, 'Code expiré. Demandez un nouveau code.'); return; }
+      if (REEL) {
+        if (!/^\d{6}$/.test(code)) { showError(errEl, 'Entrez les 6 chiffres reçus par SMS.'); return; }
+        var vb = e.target.querySelector('button[type=submit]'); busy(vb, true, 'Vérification…');
+        sbAuth('verify', { type: 'sms', phone: intl(st.phone), token: code }).then(function (j) {
+          st = S.set({ verified: true, otp: null, smsSent: false, otpAttempts: 0, session: {
+            access_token: j.access_token, refresh_token: j.refresh_token,
+            expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)),
+            user_id: j.user && j.user.id } });
+          location.replace(st.profile ? 'app.html' : 'profil.html');
+        }).catch(function (ex) {
+          busy(vb, false);
+          inputs.forEach(function (i) { i.classList.add('border-red-500'); });
+          showError(errEl, ex && ex.status >= 500 ? 'Le serveur ne répond pas. Réessayez.' : 'Code incorrect ou expiré. Vérifiez les 6 chiffres.');
+        });
+        return;
+      }
       if (code === st.otp) {
         st = S.set({ verified: true, otp: null, otpAttempts: 0 });
         location.replace(st.profile ? 'app.html' : 'profil.html');

@@ -63,7 +63,7 @@
         if (s.verified) return go(s.profile ? 'app.html' : 'profil.html');
       } else if (page === 'code') {
         if (s.verified) return go(s.profile ? 'app.html' : 'profil.html');
-        if (!s.otp) return go('index.html');
+        if (!s.otp && !s.smsSent) return go('index.html');
       } else if (page === 'profil') {
         if (!s.verified) return go('index.html');
       } else if (page === 'app') {
