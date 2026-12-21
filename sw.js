@@ -1,6 +1,6 @@
 /* XAMLE AGRI — service worker : installation et fonctionnement hors connexion.
  * Changez VERSION à chaque mise à jour pour forcer le rafraîchissement du cache. */
-var VERSION = 'xamle-v20261221b';
+var VERSION = 'xamle-v20261221d';
 var LOGOS = 'xamle-logos-v1';
 var CORE = [
   './', './index.html', './code.html', './profil.html', './app.html', './manifest.webmanifest',

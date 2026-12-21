@@ -150,16 +150,35 @@
     aide: ['hand-coins', 'bg-xamle-blueLight text-xamle-blue'],
     marche: ['store', 'bg-xamle-greenPale text-xamle-green']
   };
-  function notify(kind, title, desc, go) {
+  function notify(kind, title, desc, go, ref) {
     var list = appState.notifs || (appState.notifs = []);
-    list.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 5), kind: kind, title: title, desc: desc || '', go: go || '', date: new Date().toISOString(), unread: true });
-    if (list.length > 30) list.length = 30;
+    list.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 5), kind: kind, title: title, desc: desc || '', go: go || '', ref: ref || '', date: new Date().toISOString(), unread: true });
+    if (list.length > 200) list.length = 200;
     saveNow(); updateNotifDot();
   }
   function lcFirst(t) { t = String(t || ''); return t.charAt(0).toLowerCase() + t.slice(1); }
+  // L'affaire liée à la notification est-elle conclue ? (dossier achevé, aide répondue, demande traitée…)
+  function notifDone(n) {
+    var r = String(n.ref || ''), id = r.split(':')[1];
+    if (r === 'dossier') { var d = appState.dossier; return !!(d && d.suivi >= SUIVI.length); }
+    if (r.indexOf('aide:') === 0) { var a = (appState.aides || []).filter(function (x) { return x.id === id; })[0]; return !a || a.step >= AIDE_STEPS.length; }
+    if (r.indexOf('dem:') === 0) { var q = (appState.demandesRecues || []).filter(function (x) { return x.id === id; })[0]; return !q || q.statut !== 'EN_ATTENTE'; }
+    if (r.indexOf('int:') === 0) { var i = (appState.mesInterets || []).filter(function (x) { return x.id === id; })[0]; return !i || i.statut === 'REFUSEE' || i.statut === 'RETIREE'; }
+    return false;
+  }
+  // Comme un relevé bancaire : rien n'est effacé, les messages sont rangés par date
+  function notifGroup(iso) {
+    var d = new Date(iso), now = new Date(), day = 86400000;
+    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), t = d.getTime();
+    if (t >= start) return 'Aujourd\'hui';
+    if (t >= start - day) return 'Hier';
+    if (t >= start - 6 * day) return 'Cette semaine';
+    return d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, function (c) { return c.toUpperCase(); });
+  }
   function unreadNotifs() { return (appState.notifs || []).filter(function (n) { return n.unread; }).length; }
   function updateNotifDot() { var dot = $('notif-dot'); if (dot) dot.classList.toggle('hidden', !unreadNotifs()); }
   function notifAgo(iso) {
+    var d0 = new Date(iso); if (Date.now() - d0.getTime() > 86400000) return d0.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d0.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
     if (m < 1) return 'À l\'instant'; if (m < 60) return 'Il y a ' + m + ' min';
     var h = Math.round(m / 60); if (h < 24) return 'Il y a ' + h + ' h';
@@ -176,19 +195,21 @@
   var NOTIF_VIDE = 'Pas encore de message. Vous serez prévenu ici quand votre conseiller fera avancer votre dossier ou vos demandes.';
   function openNotificationsModal() {
     AUDIO_TEXTS['notif-vide'] = NOTIF_VIDE;
-    var list = appState.notifs || [];
+    var list = appState.notifs || [], lastGroup = '';
     var firstUnread = list.filter(function (n) { return n.unread; })[0];
     openModal(
       '<div class="space-y-4">' +
         '<div class="flex items-center justify-between gap-2"><h2 class="flex-1 text-base font-extrabold">Notifications</h2>' + closeBtn() + '</div>' +
         '<div class="space-y-2.5">' +
         (list.length ? list.map(function (n) {
-          var k = NOTIF_KIND[n.kind] || NOTIF_KIND.dossier, say = n.title + '. ' + n.desc;
-          return '<div class="flex items-start gap-2.5 p-3 rounded-2xl ' + (n.unread ? 'bg-xamle-blueLight/60 border border-xamle-blue/25' : 'bg-slate-50 border border-slate-100') + '">' +
+          var k = NOTIF_KIND[n.kind] || NOTIF_KIND.dossier, done = notifDone(n), say = n.title + '. ' + n.desc + (n.ref ? (done ? ' C\'est terminé.' : ' C\'est en cours.') : '');
+          var g = notifGroup(n.date), head = g !== lastGroup ? '<p class="pt-1 text-[12px] font-extrabold text-slate-500 uppercase tracking-wide">' + g + '</p>' : '';
+          lastGroup = g;
+          return head + '<div class="flex items-start gap-2.5 p-3 rounded-2xl ' + (n.unread ? 'bg-xamle-blueLight/60 border border-xamle-blue/25' : 'bg-slate-50 border border-slate-100') + '">' +
             '<button type="button" onclick="notifGo(\'' + n.id + '\')" class="flex-1 min-w-0 flex items-start gap-2.5 text-left">' +
               '<span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + k[1] + '"><i data-lucide="' + k[0] + '" class="w-5 h-5"></i></span>' +
               '<span class="flex-1 min-w-0"><span class="flex justify-between items-center gap-2"><span class="text-[13px] font-bold">' + esc(n.title) + '</span><span class="text-[11px] text-slate-500 shrink-0">' + notifAgo(n.date) + '</span></span>' +
-              '<span class="block text-[12.5px] text-slate-600">' + esc(n.desc) + '</span></span></button>' +
+              '<span class="block text-[12.5px] text-slate-600">' + esc(n.desc) + '</span>' + (n.ref ? (done ? '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Terminé ✓</span>' : '<span class="pill bg-amber-100 text-amber-900 mt-1">En cours</span>') : '') + '</span></button>' +
             '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="notif-' + n.id + '" data-say="' + esc(say) + '" aria-label="Écouter" class="w-9 h-9 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-4 h-4"></i></button>' +
           '</div>';
         }).join('') : '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3"><span class="flex-1 text-[13px] text-slate-600">' + AUDIO_TEXTS['notif-vide'] + '</span>' + miniSayBtn('notif-vide') + '</div>') +
@@ -1153,7 +1174,7 @@
       d.remote = { id: r.id, numero: r.numero, jeton: r.jeton }; d.remoteErr = false;
       saveNow(); refreshView();
       showToast('Dossier n° ' + r.numero + ' reçu par XAMLE AGRI.');
-      notify('dossier', 'Dossier reçu', 'Votre dossier n° ' + r.numero + ' est arrivé chez XAMLE AGRI. Un conseiller va le vérifier.', 'dossier');
+      notify('dossier', 'Dossier reçu', 'Votre dossier n° ' + r.numero + ' est arrivé chez XAMLE AGRI. Un conseiller va le vérifier.', 'dossier', 'dossier');
     }).catch(function (e) {
       syncing = false; d.remoteErr = true; saveNow();
       console.warn('[XAMLE] Envoi du dossier différé :', e.message);
@@ -1169,8 +1190,8 @@
       var advanced = r.statut > d.suivi, newNote = (r.note || '') && (r.note || '') !== (d.noteConseiller || '');
       d.suivi = r.statut; d.noteConseiller = r.note || '';
       if (advanced) notify('dossier', d.suivi >= SUIVI.length ? 'Vos documents sont prêts' : 'Votre dossier avance',
-        d.suivi >= SUIVI.length ? 'Félicitations : vos documents officiels sont disponibles dans Mes documents.' : 'Étape validée par votre conseiller : ' + lcFirst(SUIVI[d.suivi - 1]) + '.', 'dossier');
-      if (newNote) notify('message', 'Message de votre conseiller', r.note, 'dossier');
+        d.suivi >= SUIVI.length ? 'Félicitations : vos documents officiels sont disponibles dans Mes documents.' : 'Étape validée par votre conseiller : ' + lcFirst(SUIVI[d.suivi - 1]) + '.', 'dossier', 'dossier');
+      if (newNote) notify('message', 'Message de votre conseiller', r.note, 'dossier', 'dossier');
       saveNow(); refreshView();
       if (advanced && (appState.openDossier || appState.simpleView === 'dossier')) speakSuivi();
       if (advanced) {
@@ -2214,7 +2235,7 @@
       aideSending = false; r.remote = { id: res.id, numero: res.numero, jeton: res.jeton }; r.remoteErr = false;
       saveNow(); if (appState.simpleView === 'aide') { renderSimpleHome(); afterRender(); }
       showToast('Demande d\'aide n° ' + res.numero + ' reçue par XAMLE AGRI.');
-      notify('aide', 'Demande d\'aide reçue', 'Votre demande n° ' + res.numero + ' est arrivée chez XAMLE AGRI.', 'aide');
+      notify('aide', 'Demande d\'aide reçue', 'Votre demande n° ' + res.numero + ' est arrivée chez XAMLE AGRI.', 'aide', 'aide:' + r.id);
     }).catch(function (e) { aideSending = false; r.remoteErr = true; saveNow(); console.warn('[XAMLE] Envoi de la demande d\'aide différé :', e.message); });
   }
   function pollAides() {
@@ -2228,8 +2249,8 @@
         if (row.etape !== r.step || (row.note || '') !== (r.note || '')) {
           changed = true;
           var o2 = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'votre aide' };
-          if (row.etape > r.step) { advanced = r; notify('aide', row.etape >= AIDE_STEPS.length ? 'Réponse du partenaire' : 'Votre demande d\'aide avance', '« ' + o2.title + ' » : ' + lcFirst(AIDE_STEPS[row.etape - 1]) + '.', 'aide'); }
-          if ((row.note || '') && row.note !== (r.note || '')) notify('message', 'Message de votre conseiller', row.note, 'aide');
+          if (row.etape > r.step) { advanced = r; notify('aide', row.etape >= AIDE_STEPS.length ? 'Réponse du partenaire' : 'Votre demande d\'aide avance', '« ' + o2.title + ' » : ' + lcFirst(AIDE_STEPS[row.etape - 1]) + '.', 'aide', 'aide:' + r.id); }
+          if ((row.note || '') && row.note !== (r.note || '')) notify('message', 'Message de votre conseiller', row.note, 'aide', 'aide:' + r.id);
           r.step = row.etape; r.note = row.note || '';
         }
       });
@@ -2869,20 +2890,20 @@
     relSyncing = true;
     var jobs = [];
     if (mine.length) jobs.push(window.XamleRemote.followInterests(mine.map(function (x) { return { id: x.id, jeton: x.jeton }; })).then(function (rows) {
-      var accepted = false, got = rows.map(function (r) { return r.id; });
+      var accepted = null, got = rows.map(function (r) { return r.id; });
       mine.forEach(function (x) { if (got.indexOf(x.id) < 0) x.statut = 'RETIREE'; });   // offre retirée : la demande a disparu avec elle
       rows.forEach(function (r) {
         (appState.mesInterets || []).forEach(function (x) {
-          if (x.id === r.id && x.statut !== r.statut) { x.statut = r.statut; x.vendeur = r.vendeur; x.telephone = r.telephone; if (r.statut === 'ACCEPTEE') accepted = true; }
+          if (x.id === r.id && x.statut !== r.statut) { x.statut = r.statut; x.vendeur = r.vendeur; x.telephone = r.telephone; if (r.statut === 'ACCEPTEE') accepted = x.id; }
         });
       });
-      return accepted ? 'acceptee' : null;
+      return accepted ? { t: 'acceptee', id: accepted } : null;
     }));
     if (offres.length) jobs.push(window.XamleRemote.receivedDemands(offres).then(function (rows) {
       var seen = appState.demandesVues || [], fresh = rows.filter(function (x) { return x.statut === 'EN_ATTENTE' && seen.indexOf(x.id) < 0; });
       appState.demandesRecues = rows;
       appState.demandesVues = seen.concat(fresh.map(function (x) { return x.id; }));
-      return fresh.length ? 'demande' : null;
+      return fresh.length ? { t: 'demande', id: fresh[0].id } : null;
     }));
     Promise.all(jobs).then(function (events) {
       relSyncing = false; saveNow();
@@ -2893,8 +2914,9 @@
         else if (appState.currentTab === 'accueil' && !appState.simpleView && !appState.simpleSell && isSimple()) switchTab('accueil');
       }
       var vocal = isSimple() && appState.formMode !== 'ECRIT';
-      if (events.indexOf('demande') >= 0) { showToast('Un acheteur est intéressé par votre offre !'); notify('marche', 'Un acheteur est intéressé', 'Ouvrez Ventes, puis touchez Accepter pour lui donner votre numéro.', 'ventes'); if (vocal) speak('m-demande'); }
-      else if (events.indexOf('acceptee') >= 0) { showToast('Le vendeur a accepté votre demande !'); notify('marche', 'Le vendeur a accepté', 'Vous pouvez maintenant l\'appeler depuis Achats.', 'achats'); if (vocal) speak('m-acceptee'); }
+      var ev = function (t) { return events.filter(function (e) { return e && e.t === t; })[0]; }, evD = ev('demande'), evA = ev('acceptee');
+      if (evD) { showToast('Un acheteur est intéressé par votre offre !'); notify('marche', 'Un acheteur est intéressé', 'Ouvrez Ventes, puis touchez Accepter pour lui donner votre numéro.', 'ventes', 'dem:' + evD.id); if (vocal) speak('m-demande'); }
+      else if (evA) { showToast('Le vendeur a accepté votre demande !'); notify('marche', 'Le vendeur a accepté', 'Vous pouvez maintenant l\'appeler depuis Achats.', 'achats', 'int:' + evA.id); if (vocal) speak('m-acceptee'); }
     }).catch(function () { relSyncing = false; });
   }
   setInterval(syncRelations, 15000);
