@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#347574">
 <title>Votre profil — XAMLE AGRI</title>
-<link rel="icon" href="assets/favicon.png?v=20261221d" type="image/png">
+<link rel="icon" href="assets/favicon.png?v=20261221e" type="image/png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,12 +14,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261221d">
+<link rel="stylesheet" href="assets/app.css?v=20261221e">
+  <style>
+    /* Filières en images (pour ceux qui ne lisent pas) */
+    .fil-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+    @media (max-width:380px){.fil-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    .fil-tile{position:relative;cursor:pointer;display:block}
+    .fil-tile input{position:absolute;opacity:0;width:0;height:0}
+    .fil-card{display:flex;flex-direction:column;border-radius:1rem;overflow:hidden;background:#fff;border:2px solid #e2e8f0;position:relative}
+    .fil-card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+    .fil-name{display:block;padding:.3rem .15rem .4rem;font-size:.66rem;letter-spacing:-.01em;font-weight:700;line-height:1.1;text-align:center;min-height:2.1rem;display:flex;align-items:center;justify-content:center}
+    .fil-check{position:absolute;top:.3rem;right:.3rem;width:1.4rem;height:1.4rem;border-radius:9999px;background:#2f6f6e;color:#fff;font-size:.8rem;font-weight:800;display:none;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}
+    .fil-tile input:checked+.fil-card{border-color:#2f6f6e;box-shadow:0 0 0 2px #2f6f6e}
+    .fil-tile input:checked+.fil-card .fil-name{background:#2f6f6e;color:#fff}
+    .fil-tile input:checked+.fil-card .fil-check{display:flex}
+    .fil-tile input:focus-visible+.fil-card{outline:2px solid #2a7da8;outline-offset:2px}
+  </style>
 </head>
 <body data-page="profil">
 <aside class="side-panel hidden lg:flex flex-col max-w-sm mr-12 text-xamle-text space-y-5">
   <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-    <img src="assets/logo-full.png?v=20261221d" alt="XAMLE AGRI — Assistance, Formalisation, B2B" class="w-full max-w-[300px] h-auto shrink-0 object-contain" >
+    <img src="assets/logo-full.png?v=20261221e" alt="XAMLE AGRI — Assistance, Formalisation, B2B" class="w-full max-w-[300px] h-auto shrink-0 object-contain" >
     <p class="text-sm text-slate-600 leading-relaxed mt-4">
       Prototype du guichet unique digital pour les producteurs, GIE, coopératives et acheteurs professionnels au Sénégal.
     </p>
@@ -136,40 +151,40 @@
 
     <fieldset class="flex flex-col gap-2.5">
       <legend class="text-sm font-semibold mb-2.5">Filières <span class="font-normal text-slate-500">(plusieurs choix)</span></legend>
-      <div class="flex flex-wrap gap-2">
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Maraîchage" checked>
-            <span>Maraîchage</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Fruits" >
-            <span>Fruits</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Céréales locales" >
-            <span>Céréales locales</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Élevage" >
-            <span>Élevage</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Aviculture" >
-            <span>Aviculture</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Poissonnerie" >
-            <span>Poissonnerie</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Apiculture" >
-            <span>Apiculture</span>
-          </label>
-                  <label class="chip">
-            <input type="checkbox" name="filieres[]" value="Transformation" >
-            <span>Transformation</span>
-          </label>
-              </div>
+      <div class="fil-grid">
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Maraîchage" checked>
+          <span class="fil-card"><img src="assets/img/act/maraichage.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Maraîchage</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Fruits">
+          <span class="fil-card"><img src="assets/img/act/fruits.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Fruits</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Céréales locales">
+          <span class="fil-card"><img src="assets/img/act/cereales.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Céréales locales</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Élevage">
+          <span class="fil-card"><img src="assets/img/act/elevage.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Élevage</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Aviculture">
+          <span class="fil-card"><img src="assets/img/act/aviculture.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Aviculture</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Poissonnerie">
+          <span class="fil-card"><img src="assets/img/act/pisciculture.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Poissonnerie</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Apiculture">
+          <span class="fil-card"><img src="assets/img/act/apiculture.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Apiculture</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+        <label class="fil-tile">
+          <input type="checkbox" name="filieres[]" value="Transformation">
+          <span class="fil-card"><img src="assets/img/act/transformation.jpg?v=20261215e" alt="" loading="lazy"><span class="fil-name">Transfor&shy;mation</span><span class="fil-check" aria-hidden="true">✓</span></span>
+        </label>
+      </div>
       <p id="err-filieres" class="field-error hidden"></p>
     </fieldset>
 
@@ -180,10 +195,10 @@
     <div class="w-32 h-1 bg-slate-800/25 rounded-full"></div>
   </div>
 </div><!-- /.phone-chassis -->
-<script src="assets/data.js?v=20261221d"></script>
-<script src="assets/store.js?v=20261221d"></script>
-<script src="assets/vendor/lucide.min.js?v=20261221d"></script>
-<script src="assets/auth.js?v=20261221d"></script>
+<script src="assets/data.js?v=20261221e"></script>
+<script src="assets/store.js?v=20261221e"></script>
+<script src="assets/vendor/lucide.min.js?v=20261221e"></script>
+<script src="assets/auth.js?v=20261221e"></script>
 <script>try { lucide.createIcons(); } catch (e) {}</script>
 </body>
 </html>
