@@ -79,7 +79,7 @@
     $('header-user-label').textContent = isProducer
       ? P.name + ' • ' + structName() + ' (' + P.region + ')'
       : P.name + ' • Acheteur professionnel (' + P.region + ')';
-    if (appState.notificationsRead) $('notif-dot').classList.add('hidden');
+    updateNotifDot();
     var pl = document.querySelector('a[href="profil.html"]');
     if (pl && P.photo) { pl.className = 'block w-10 h-10 rounded-full overflow-hidden ring-2 ring-xamle-green/40'; pl.innerHTML = '<img src="' + P.photo + '" alt="Ma photo" class="w-full h-full object-cover">'; }
     icons();
@@ -143,23 +143,63 @@
     if (e.key === 'Escape' && !$('modal-backdrop').classList.contains('hidden')) closeModal();
   });
 
+  /* ---------- Notifications réelles : dossier, demandes d'aide, Marché ---------- */
+  var NOTIF_KIND = {
+    dossier: ['folder-open', 'bg-xamle-greenPale text-xamle-green'],
+    message: ['headset', 'bg-amber-100 text-amber-900'],
+    aide: ['hand-coins', 'bg-xamle-blueLight text-xamle-blue'],
+    marche: ['store', 'bg-xamle-greenPale text-xamle-green']
+  };
+  function notify(kind, title, desc, go) {
+    var list = appState.notifs || (appState.notifs = []);
+    list.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 5), kind: kind, title: title, desc: desc || '', go: go || '', date: new Date().toISOString(), unread: true });
+    if (list.length > 30) list.length = 30;
+    saveNow(); updateNotifDot();
+  }
+  function lcFirst(t) { t = String(t || ''); return t.charAt(0).toLowerCase() + t.slice(1); }
+  function unreadNotifs() { return (appState.notifs || []).filter(function (n) { return n.unread; }).length; }
+  function updateNotifDot() { var dot = $('notif-dot'); if (dot) dot.classList.toggle('hidden', !unreadNotifs()); }
+  function notifAgo(iso) {
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'À l\'instant'; if (m < 60) return 'Il y a ' + m + ' min';
+    var h = Math.round(m / 60); if (h < 24) return 'Il y a ' + h + ' h';
+    var j = Math.round(h / 24); return j === 1 ? 'Hier' : 'Il y a ' + j + ' j';
+  }
+  function notifGo(id) {
+    var n = (appState.notifs || []).filter(function (x) { return x.id === id; })[0]; if (!n) return;
+    closeModal();
+    if (n.go === 'dossier') { if (isFormalized()) openMyFolder(); else openDossier(); }
+    else if (n.go === 'aide') openAide();
+    else if (n.go === 'ventes') openMarket('mes');
+    else if (n.go === 'achats') openMarket('autres');
+  }
+  var NOTIF_VIDE = 'Pas encore de message. Vous serez prévenu ici quand votre conseiller fera avancer votre dossier ou vos demandes.';
   function openNotificationsModal() {
-    appState.notificationsRead = true;
-    $('notif-dot').classList.add('hidden');
-    saveState();
+    AUDIO_TEXTS['notif-vide'] = NOTIF_VIDE;
+    var list = appState.notifs || [];
+    var firstUnread = list.filter(function (n) { return n.unread; })[0];
     openModal(
       '<div class="space-y-4">' +
-        '<div class="flex items-center justify-between"><h2 class="text-base font-extrabold">Notifications <span class="pill bg-slate-200 text-slate-700 align-middle">Exemples</span></h2>' + closeBtn() + '</div>' +
+        '<div class="flex items-center justify-between gap-2"><h2 class="flex-1 text-base font-extrabold">Notifications</h2>' + closeBtn() + '</div>' +
         '<div class="space-y-2.5">' +
-          X.notifications.map(function (n) {
-            return '<div class="p-3 rounded-2xl ' + (n.unread ? 'bg-xamle-blueLight/60 border border-xamle-blue/25' : 'bg-slate-50 border border-slate-100') + ' space-y-1">' +
-              '<div class="flex justify-between items-center gap-2"><span class="text-[13px] font-bold">' + esc(n.title) + '</span><span class="text-[11.5px] text-slate-500 shrink-0">' + esc(n.time) + '</span></div>' +
-              '<p class="text-[12.5px] text-slate-600">' + esc(n.desc) + '</p></div>';
-          }).join('') +
+        (list.length ? list.map(function (n) {
+          var k = NOTIF_KIND[n.kind] || NOTIF_KIND.dossier, say = n.title + '. ' + n.desc;
+          return '<div class="flex items-start gap-2.5 p-3 rounded-2xl ' + (n.unread ? 'bg-xamle-blueLight/60 border border-xamle-blue/25' : 'bg-slate-50 border border-slate-100') + '">' +
+            '<button type="button" onclick="notifGo(\'' + n.id + '\')" class="flex-1 min-w-0 flex items-start gap-2.5 text-left">' +
+              '<span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + k[1] + '"><i data-lucide="' + k[0] + '" class="w-5 h-5"></i></span>' +
+              '<span class="flex-1 min-w-0"><span class="flex justify-between items-center gap-2"><span class="text-[13px] font-bold">' + esc(n.title) + '</span><span class="text-[11px] text-slate-500 shrink-0">' + notifAgo(n.date) + '</span></span>' +
+              '<span class="block text-[12.5px] text-slate-600">' + esc(n.desc) + '</span></span></button>' +
+            '<button type="button" onclick="speak(this.dataset.id, this.dataset.say)" data-id="notif-' + n.id + '" data-say="' + esc(say) + '" aria-label="Écouter" class="w-9 h-9 rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="volume-2" class="w-4 h-4"></i></button>' +
+          '</div>';
+        }).join('') : '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3"><span class="flex-1 text-[13px] text-slate-600">' + AUDIO_TEXTS['notif-vide'] + '</span>' + miniSayBtn('notif-vide') + '</div>') +
         '</div>' +
         '<button type="button" onclick="closeModal()" class="w-full py-3 rounded-xl bg-xamle-green text-white font-bold text-[13px]">Fermer</button>' +
       '</div>'
     );
+    // Lecture automatique du dernier message non lu (version simple)
+    if (vocalMode()) setTimeout(function () { if (firstUnread) speak('notif-' + firstUnread.id, firstUnread.title + '. ' + firstUnread.desc); else speak('notif-vide'); }, 250);
+    list.forEach(function (n) { n.unread = false; });
+    saveNow(); updateNotifDot();
   }
 
   /* ---------------------------------------------------------------
@@ -1113,6 +1153,7 @@
       d.remote = { id: r.id, numero: r.numero, jeton: r.jeton }; d.remoteErr = false;
       saveNow(); refreshView();
       showToast('Dossier n° ' + r.numero + ' reçu par XAMLE AGRI.');
+      notify('dossier', 'Dossier reçu', 'Votre dossier n° ' + r.numero + ' est arrivé chez XAMLE AGRI. Un conseiller va le vérifier.', 'dossier');
     }).catch(function (e) {
       syncing = false; d.remoteErr = true; saveNow();
       console.warn('[XAMLE] Envoi du dossier différé :', e.message);
@@ -1125,12 +1166,15 @@
       if (!r || appState.dossier !== d) return;
       var changed = r.statut !== d.suivi || (r.note || '') !== (d.noteConseiller || '');
       if (!changed) return;
-      var advanced = r.statut > d.suivi;
+      var advanced = r.statut > d.suivi, newNote = (r.note || '') && (r.note || '') !== (d.noteConseiller || '');
       d.suivi = r.statut; d.noteConseiller = r.note || '';
+      if (advanced) notify('dossier', d.suivi >= SUIVI.length ? 'Vos documents sont prêts' : 'Votre dossier avance',
+        d.suivi >= SUIVI.length ? 'Félicitations : vos documents officiels sont disponibles dans Mes documents.' : 'Étape validée par votre conseiller : ' + lcFirst(SUIVI[d.suivi - 1]) + '.', 'dossier');
+      if (newNote) notify('message', 'Message de votre conseiller', r.note, 'dossier');
       saveNow(); refreshView();
       if (advanced && (appState.openDossier || appState.simpleView === 'dossier')) speakSuivi();
       if (advanced) {
-        showToast(d.suivi >= SUIVI.length ? 'Félicitations, vos documents sont disponibles !' : 'Votre conseiller a validé : ' + SUIVI[d.suivi - 1].toLowerCase() + '.');
+        showToast(d.suivi >= SUIVI.length ? 'Félicitations, vos documents sont disponibles !' : 'Votre conseiller a validé : ' + lcFirst(SUIVI[d.suivi - 1]) + '.');
         try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
       }
     }).catch(function () {});
@@ -2170,6 +2214,7 @@
       aideSending = false; r.remote = { id: res.id, numero: res.numero, jeton: res.jeton }; r.remoteErr = false;
       saveNow(); if (appState.simpleView === 'aide') { renderSimpleHome(); afterRender(); }
       showToast('Demande d\'aide n° ' + res.numero + ' reçue par XAMLE AGRI.');
+      notify('aide', 'Demande d\'aide reçue', 'Votre demande n° ' + res.numero + ' est arrivée chez XAMLE AGRI.', 'aide');
     }).catch(function (e) { aideSending = false; r.remoteErr = true; saveNow(); console.warn('[XAMLE] Envoi de la demande d\'aide différé :', e.message); });
   }
   function pollAides() {
@@ -2180,7 +2225,13 @@
       var advanced = null, changed = false;
       (rows || []).forEach(function (row) {
         var r = list.filter(function (x) { return x.remote.id === row.id; })[0]; if (!r) return;
-        if (row.etape !== r.step || (row.note || '') !== (r.note || '')) { changed = true; if (row.etape > r.step) advanced = r; r.step = row.etape; r.note = row.note || ''; }
+        if (row.etape !== r.step || (row.note || '') !== (r.note || '')) {
+          changed = true;
+          var o2 = oppData.filter(function (x) { return x.id === r.oppId; })[0] || { title: 'votre aide' };
+          if (row.etape > r.step) { advanced = r; notify('aide', row.etape >= AIDE_STEPS.length ? 'Réponse du partenaire' : 'Votre demande d\'aide avance', '« ' + o2.title + ' » : ' + lcFirst(AIDE_STEPS[row.etape - 1]) + '.', 'aide'); }
+          if ((row.note || '') && row.note !== (r.note || '')) notify('message', 'Message de votre conseiller', row.note, 'aide');
+          r.step = row.etape; r.note = row.note || '';
+        }
       });
       if (!changed) return;
       saveNow(); if (appState.simpleView === 'aide') { renderSimpleHome(); afterRender(); }
@@ -2242,8 +2293,7 @@
     };
     openModal('<div class="space-y-3.5"><div class="flex items-center justify-between"><h2 class="text-[17px] font-extrabold">Mon conseiller</h2>' + closeBtn() + '</div>' +
       btn(tel ? 'tel:' + tel : '', 'phone', 'bg-xamle-green', 'Appeler') +
-      btn(wa ? 'https://wa.me/' + wa : '', 'message-circle', 'bg-[#25D366]', 'WhatsApp') +
-      (tel ? '<p class="text-center text-[15px] font-bold select-all">' + esc(c.tel) + '</p>' : '') + '</div>');
+      btn(wa ? 'https://wa.me/' + wa : '', 'message-circle', 'bg-[#25D366]', 'WhatsApp') + '</div>');
     icons();
   }
 
@@ -2843,8 +2893,8 @@
         else if (appState.currentTab === 'accueil' && !appState.simpleView && !appState.simpleSell && isSimple()) switchTab('accueil');
       }
       var vocal = isSimple() && appState.formMode !== 'ECRIT';
-      if (events.indexOf('demande') >= 0) { showToast('Un acheteur est intéressé par votre offre !'); if (vocal) speak('m-demande'); }
-      else if (events.indexOf('acceptee') >= 0) { showToast('Le vendeur a accepté votre demande !'); if (vocal) speak('m-acceptee'); }
+      if (events.indexOf('demande') >= 0) { showToast('Un acheteur est intéressé par votre offre !'); notify('marche', 'Un acheteur est intéressé', 'Ouvrez Ventes, puis touchez Accepter pour lui donner votre numéro.', 'ventes'); if (vocal) speak('m-demande'); }
+      else if (events.indexOf('acceptee') >= 0) { showToast('Le vendeur a accepté votre demande !'); notify('marche', 'Le vendeur a accepté', 'Vous pouvez maintenant l\'appeler depuis Achats.', 'achats'); if (vocal) speak('m-acceptee'); }
     }).catch(function () { relSyncing = false; });
   }
   setInterval(syncRelations, 15000);
@@ -2912,7 +2962,7 @@
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
     setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
-    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, openPicto: openPicto, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
+    toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, notifGo: notifGo, openPicto: openPicto, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 
