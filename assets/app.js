@@ -1867,7 +1867,7 @@
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
       '<div class="flex flex-col gap-3 h-full min-h-[520px]">' +
-        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold">Salâm ' + esc(P.firstName) + '</h1>' + audioToggle() +
+        '<div class="flex items-center gap-2.5">' + avatar('w-11 h-11') + '<h1 class="flex-1 text-[19px] font-extrabold leading-tight">Dalal ak jàmm, ' + esc(P.firstName) + '</h1>' + audioToggle() +
           '<button type="button" onclick="openPicto()" aria-label="Que veulent dire les images ?" class="w-10 h-10 rounded-full bg-white border-2 border-slate-200 text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="circle-help" class="w-6 h-6"></i></button></div>' +
         '<div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3">' +
           first +
