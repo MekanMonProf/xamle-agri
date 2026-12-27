@@ -1636,8 +1636,33 @@
       '</div>';
   }
 
+  /* Économie de données : photo du Marché chargée seulement sur demande */
+  function saverOn() {
+    var v = appState.dataSaver; if (v === true || v === false) return v;
+    var c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')));
+  }
+  function lazyThumb(o, cls) {   // vignette : image de la filière + bouton « Photo »
+    return '<button type="button" onclick="showOfferPhoto(\'' + esc(String(o.id)) + '\', this)" aria-label="Voir la photo" class="relative ' + cls + ' rounded-2xl overflow-hidden shrink-0 bg-slate-100">' +
+      '<img src="' + (actImgSrc(o.category || o.title) || '') + '" alt="" class="w-full h-full object-cover opacity-60">' +
+      '<span class="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-white text-[11px] font-extrabold" style="background:rgba(0,0,0,.35)"><i data-lucide="camera" class="w-6 h-6"></i>Photo</span></button>';
+  }
+  function lazyBar(o) {         // grande carte : bandeau « Voir la photo »
+    return '<button type="button" onclick="showOfferPhoto(\'' + esc(String(o.id)) + '\', this)" class="w-full h-16 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-100 flex items-center justify-center gap-2 text-[13px] font-bold text-slate-600"><i data-lucide="camera" class="w-5 h-5"></i>Voir la photo</button>';
+  }
+  function showOfferPhoto(id, btn) {
+    var o = productsData.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!o || !window.XamleRemote) return;
+    if (btn) { btn.disabled = true; btn.style.opacity = '.6'; }
+    window.XamleRemote.offerPhoto(o.id).then(function (ph) {
+      o.lazyPhoto = false; o.photo = ph || null;
+      if (!ph) showToast('Pas de photo pour cette offre.');
+      if (appState.simpleView === 'marche') renderMarket(); else switchTab(appState.currentTab || 'accueil');
+      afterRender();
+    }).catch(function () { if (btn) { btn.disabled = false; btn.style.opacity = ''; } showToast('Pas de réseau : la photo n\'a pas pu être chargée.'); });
+  }
+
   function productCard(p) {
-    return '<div class="card space-y-2.5">' + mediaCarousel(p.photo, p.hasVideo ? { id: p.id } : null, 'h-40') +
+    return '<div class="card space-y-2.5">' + (p.lazyPhoto && !p.photo ? lazyBar(p) : mediaCarousel(p.photo, p.hasVideo ? { id: p.id } : null, 'h-40')) +
       '<div class="flex items-start gap-2.5"><span class="w-10 h-10 rounded-xl ' + p.badgeBg + ' flex items-center justify-center shrink-0"><i data-lucide="' + p.icon + '" class="w-5 h-5"></i></span>' +
       '<div class="flex-1"><div class="flex items-center gap-1.5 flex-wrap"><h2 class="text-[13px] font-extrabold">' + esc(p.title) + '</h2>' + (p.demo ? '<span class="pill bg-slate-200 text-slate-700">Exemple</span>' : '') + (p.formalized ? '<span class="pill bg-xamle-greenPale text-xamle-green">Formalisé ✓</span>' : '') + '</div>' +
       '<p class="text-[12.5px] font-medium text-slate-600">' + esc(p.seller) + '</p><p class="text-[11.5px] text-slate-500 mt-0.5">' + esc(p.region) + '</p></div></div>' +
@@ -2478,7 +2503,7 @@
     var slides = [];
     if (photo) slides.push('<div class="relative"><img src="' + photo + '" alt="Photo du produit" onclick="zoomPhoto(this.src)" class="w-full ' + h + ' object-cover cursor-zoom-in">' +
       '<a href="' + photo + '" download="xamle-agri-produit.jpg" aria-label="Télécharger la photo" class="absolute right-2 bottom-2 w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/95 text-xamle-text shadow"><i data-lucide="download" class="w-5 h-5"></i></a></div>');
-    if (video) slides.push('<video ' + (video.url ? 'src="' + video.url + '"' : 'data-video-id="' + video.id + '"') + ' controls playsinline preload="metadata" class="w-full ' + h + ' object-cover bg-black"></video>');
+    if (video) slides.push('<video ' + (video.url ? 'src="' + video.url + '"' : 'data-video-id="' + video.id + '"') + ' controls playsinline preload="' + (saverOn() ? 'none' : 'metadata') + '" class="w-full ' + h + ' object-cover bg-black"></video>');
     if (!slides.length) return '';
     if (slides.length === 1) return '<div class="rounded-2xl overflow-hidden">' + slides[0] + '</div>';
     var tag = function (icon, label) { return '<span class="absolute left-2 top-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/55 text-white text-[11px] font-bold pointer-events-none"><i data-lucide="' + icon + '" class="w-3.5 h-3.5"></i>' + label + '</span>'; };
@@ -2617,7 +2642,8 @@
         var tel = phoneLink(o.phone), say = o.title + ', ' + (o.seller || '') + '. ' + Number(o.stock).toLocaleString('fr-FR') + ' ' + (o.unit === 'Kg' ? 'kilos' : o.unit) + ', à ' + Number(o.price).toLocaleString('fr-FR') + ' francs.';
         return '<div class="card !p-3 space-y-2.5">' +
           '<div class="flex gap-3">' +
-            (o.photo || actImgSrc(o.category || o.title) ? '<img src="' + (o.photo || actImgSrc(o.category || o.title)) + '" alt="" onclick="zoomPhoto(this.src)" class="w-20 h-20 rounded-2xl object-cover shrink-0 cursor-zoom-in">'
+            (o.lazyPhoto && !o.photo ? lazyThumb(o, 'w-20 h-20') :
+             o.photo || actImgSrc(o.category || o.title) ? '<img src="' + (o.photo || actImgSrc(o.category || o.title)) + '" alt="" onclick="zoomPhoto(this.src)" class="w-20 h-20 rounded-2xl object-cover shrink-0 cursor-zoom-in">'
                      : '<span class="w-20 h-20 rounded-2xl flex items-center justify-center shrink-0 ' + esc(o.badgeBg || 'bg-xamle-greenPale text-xamle-green') + '"><i data-lucide="' + esc(o.icon || 'sprout') + '" class="w-9 h-9"></i></span>') +
             '<span class="flex-1 min-w-0"><span class="flex items-start gap-1"><span class="flex-1 block text-[16px] font-extrabold leading-tight">' + esc(o.title) + '</span>' + (o.demo ? '<span class="pill bg-slate-100 text-slate-500 shrink-0">Exemple</span>' : '') + '</span>' +
               '<span class="block text-[12.5px] text-slate-600 truncate">' + esc(o.seller || '') + (o.region ? ' · ' + esc(o.region) : '') + '</span>' +
@@ -2983,7 +3009,7 @@
     openContractModal: openContractModal, updateContractTotal: updateContractTotal, confirmB2BContract: confirmB2BContract,
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
-    setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor,
+    setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor, showOfferPhoto: showOfferPhoto,
     toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, notifGo: notifGo, openPicto: openPicto, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });
@@ -3054,6 +3080,7 @@
 
   if (window.XamleRemote) {
     applyRemote(window.XamleRemote.cached());
+    window.XamleRemote.setSaver(saverOn());
     window.XamleRemote.load().then(applyRemote).catch(function (e) { console.warn('[XAMLE] Contenus hors ligne :', e.message); });
   }
 })();

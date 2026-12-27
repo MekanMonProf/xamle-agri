@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#347574">
 <title>Votre profil — XAMLE AGRI</title>
-<link rel="icon" href="assets/favicon.png?v=20261227c" type="image/png">
+<link rel="icon" href="assets/favicon.png?v=20261227d" type="image/png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=20261227c">
+<link rel="stylesheet" href="assets/app.css?v=20261227d">
   <style>
     /* Filières en images (pour ceux qui ne lisent pas) */
     .fil-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
@@ -41,12 +41,19 @@
 .mode-tile input:focus-visible + .mode-card{outline:2px solid #2f7d72;outline-offset:2px}
 .mode-check{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:999px;background:#2f7d72;color:#fff;font-size:13px;font-weight:800;display:none;align-items:center;justify-content:center}
 .mode-tile input:checked + .mode-card .mode-check{display:flex}
+.saver{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:#fff;border:2px solid #e2e8f0;cursor:pointer}
+.saver input{position:absolute;opacity:0;pointer-events:none}
+.saver-sw{position:relative;width:52px;height:30px;border-radius:999px;background:#cbd5e1;flex-shrink:0;transition:background .15s}
+.saver-sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.saver input:checked ~ .saver-sw{background:#2f7d72}
+.saver input:checked ~ .saver-sw::after{transform:translateX(22px)}
+.saver input:focus-visible ~ .saver-sw{outline:2px solid #2f7d72;outline-offset:2px}
 </style>
 </head>
 <body data-page="profil">
 <aside class="side-panel hidden lg:flex flex-col max-w-sm mr-12 text-xamle-text space-y-5">
   <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-    <img src="assets/logo-full.png?v=20261227c" alt="XAMLE AGRI — Assistance, Formalisation, B2B" class="w-full max-w-[300px] h-auto shrink-0 object-contain" >
+    <img src="assets/logo-full.png?v=20261227d" alt="XAMLE AGRI — Assistance, Formalisation, B2B" class="w-full max-w-[300px] h-auto shrink-0 object-contain" >
     <p class="text-sm text-slate-600 leading-relaxed mt-4">
       Prototype du guichet unique digital pour les producteurs, GIE, coopératives et acheteurs professionnels au Sénégal.
     </p>
@@ -214,6 +221,16 @@
       </div>
     </fieldset>
 
+    <fieldset id="saver-box" class="flex flex-col gap-2.5">
+      <legend class="text-sm font-semibold mb-2.5">Économie de données</legend>
+      <label class="saver relative">
+        <input type="checkbox" id="dataSaver" name="dataSaver">
+        <span class="w-12 h-12 rounded-2xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="piggy-bank" class="w-7 h-7"></i></span>
+        <span class="flex-1 min-w-0"><span class="block text-[15px] font-extrabold leading-tight">Économiser mes données</span><span class="block text-[12px] text-slate-500 leading-snug">Les photos du Marché ne se chargent que si je les touche.</span></span>
+        <span class="saver-sw" aria-hidden="true"></span>
+      </label>
+    </fieldset>
+
     <div class="mt-auto pt-2"><button type="submit" id="profil-submit" class="btn-primary w-full">Continuer</button></div>
   </form>
 </main>
@@ -221,10 +238,10 @@
     <div class="w-32 h-1 bg-slate-800/25 rounded-full"></div>
   </div>
 </div><!-- /.phone-chassis -->
-<script src="assets/data.js?v=20261227c"></script>
-<script src="assets/store.js?v=20261227c"></script>
-<script src="assets/vendor/lucide.min.js?v=20261227c"></script>
-<script src="assets/auth.js?v=20261227c"></script>
+<script src="assets/data.js?v=20261227d"></script>
+<script src="assets/store.js?v=20261227d"></script>
+<script src="assets/vendor/lucide.min.js?v=20261227d"></script>
+<script src="assets/auth.js?v=20261227d"></script>
 <script>try { lucide.createIcons(); } catch (e) {}</script>
 </body>
 </html>

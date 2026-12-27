@@ -171,6 +171,7 @@
       'pf-region': "Votre région. Touchez la liste pour la choisir.",
       'pf-filieres': "Vos filières. Touchez les images de ce que vous produisez. Vous pouvez en choisir plusieurs.",
       'pf-mode': "Comment utiliser l'appli. Mode écoute : vous écoutez les explications. Mode lecture : vous lisez les écrans.",
+      'pf-donnees': "Économie de données. Si vous l'allumez, les photos du Marché ne se chargent que si vous les touchez. Cela coûte moins de crédit internet.",
       'pf-enregistrer': "Quand tout est prêt, touchez le grand bouton vert en bas pour enregistrer."
     };
     var sayLang = ((st.state && st.state.audioLang) || (st.profile && st.profile.lang) || st.lang) === 'WO' ? 'WO' : 'FR';
@@ -224,7 +225,7 @@
       var legs = document.querySelectorAll('#profil-form legend');
       Array.prototype.forEach.call(legs, function (lg) {
         var t = lg.textContent;
-        rowWithSay(lg, /Vous êtes/.test(t) ? 'pf-type' : /Filières/.test(t) ? 'pf-filieres' : /utiliser/.test(t) ? 'pf-mode' : 'pf-intro');
+        rowWithSay(lg, /Vous êtes/.test(t) ? 'pf-type' : /Filières/.test(t) ? 'pf-filieres' : /utiliser/.test(t) ? 'pf-mode' : /données/.test(t) ? 'pf-donnees' : 'pf-intro');
       });
       rowWithSay(document.querySelector('label[for="org"]'), 'pf-org');
       rowWithSay(document.querySelector('label[for="marketName"]'), 'pf-marche');
@@ -239,6 +240,7 @@
       if (t.name === 'filieres[]') { var n = lab && lab.querySelector('.fil-name'); txt = (n ? n.textContent : t.value) + (t.checked ? ' : choisi.' : ' : retiré.'); }
       else if (t.name === 'type' || t.name === 'mode') txt = lab ? lab.textContent.replace(/[✓\s]+/g, ' ').trim() : '';
       else if (t.id === 'region') txt = 'Région : ' + t.value;
+      else if (t.id === 'dataSaver') txt = t.checked ? 'Économie de données : allumée.' : 'Économie de données : éteinte.';
       if (txt) say('', txt.replace(/\u00ad/g, ''));
     });
 
@@ -321,6 +323,10 @@
     function paintModeBox() { var t = f.querySelector('input[name="type"]:checked'); document.getElementById('mode-box').classList.toggle('hidden', !!t && t.value === 'ACHETEUR'); }
     Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) { r.addEventListener('change', paintModeBox); });
     paintModeBox();
+    // Économie de données : réglage choisi, sinon allumée d'office sur réseau lent ou « économiseur de données »
+    var dsVal = (st.state || {}).dataSaver, conn = navigator.connection;
+    var dsStart = dsVal === true || dsVal === false ? dsVal : !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
+    document.getElementById('dataSaver').checked = dsStart;
 
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -351,6 +357,8 @@
         state.dossier.commune = f.region.value;
       }
       var modeEl = f.querySelector('input[name="mode"]:checked');
+      var dsEl = document.getElementById('dataSaver');
+      if (dsEl && dsEl.checked !== dsStart) state.dataSaver = dsEl.checked;
       if (typeEl.value !== 'ACHETEUR' && modeEl && modeEl.value !== state.mode) { state.mode = modeEl.value; state.simpleView = null; state.simpleSell = null; }
       S.set({ profile: profile, state: state });
       // Vérifie que le téléphone a bien enregistré (mémoire pleine = rien n'est gardé)

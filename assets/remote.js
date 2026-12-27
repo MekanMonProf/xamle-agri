@@ -49,8 +49,20 @@
       stock: p.quantite, unit: p.unite, price: p.prix, formalized: p.formalise,
       availability: p.disponibilite || '', icon: p.icone || 'sprout',
       badgeBg: p.couleur || 'bg-xamle-greenPale text-xamle-green', demo: !!p.demo,
-      photo: p.photo || null, phone: p.telephone || ''
+      photo: p.photo || PHOTOS[p.id] || null, phone: p.telephone || '',
+      lazyPhoto: SAVER && !(p.id in PHOTOS)
     };
+  }
+
+  // Économie de données : la liste du Marché arrive sans les photos ;
+  // une photo n'est téléchargée que si on la demande (et gardée ensuite).
+  var SAVER = false, PHOTOS = {};
+  function setSaver(on) { SAVER = !!on; }
+  function stockCols() { return SAVER ? STOCK_COLS.replace(',photo', '') : STOCK_COLS; }
+  function offerPhoto(id) {
+    return get('stocks?select=photo&id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      var ph = (rows[0] && rows[0].photo) || ''; PHOTOS[id] = ph; return ph;
+    });
   }
 
   // Le jeton secret d'une offre n'est jamais lu par l'application
@@ -60,8 +72,8 @@
 
   // Seulement les offres du Marché (rafraîchies à l'ouverture du Marché)
   function loadOffers() {
-    return get('stocks?select=' + STOCK_COLS + '&publie=eq.true&order=demo.asc,cree_le.desc')
-      .catch(function () { return get('stocks?select=*&publie=eq.true&order=demo.asc,cree_le.desc'); })
+    return get('stocks?select=' + stockCols() + '&publie=eq.true&order=demo.asc,cree_le.desc')
+      .catch(function () { return get('stocks?select=' + (SAVER ? stockCols() : '*') + '&publie=eq.true&order=demo.asc,cree_le.desc'); })
       .then(function (rows) { return rows.map(mapStock); });
   }
 
@@ -74,8 +86,8 @@
       get('opportunites?select=*&publie=eq.true&order=ordre.asc'),
       get('structures?select=*&publie=eq.true&order=ordre.asc'),
       get('guides?select=*&publie=eq.true&order=ordre.asc'),
-      get('stocks?select=' + STOCK_COLS + '&publie=eq.true&order=demo.asc,cree_le.desc')
-        .catch(function () { return get('stocks?select=*&publie=eq.true&order=demo.asc,cree_le.desc'); })
+      get('stocks?select=' + stockCols() + '&publie=eq.true&order=demo.asc,cree_le.desc')
+        .catch(function () { return get('stocks?select=' + (SAVER ? stockCols() : '*') + '&publie=eq.true&order=demo.asc,cree_le.desc'); })
     ]).then(function (res) {
       var data = {
         opportunities: res[0].map(mapOpportunity),
@@ -119,7 +131,7 @@
   function submitAide(a) { return rpc('soumettre_aide', { a: a }); }
   function followAides(list) { return rpc('suivre_aides', { liste: list }); }
 
-  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, cached: cached,
+  window.XamleRemote = { url: SUPABASE_URL, key: SUPABASE_KEY, load: load, loadOffers: loadOffers, setSaver: setSaver, offerPhoto: offerPhoto, cached: cached,
     submitDossier: submitDossier, dossierStatus: dossierStatus, publishOffer: publishOffer, removeOffer: removeOffer,
     markInterest: markInterest, followInterests: followInterests, receivedDemands: receivedDemands, answerDemand: answerDemand, cancelInterest: cancelInterest,
     submitAide: submitAide, followAides: followAides };
