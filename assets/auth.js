@@ -160,6 +160,88 @@
 
   /* ---------- Profil ---------- */
   if (page === 'profil') {
+    /* Écoute : un bouton haut-parleur par partie, et le nom de chaque choix lu quand on le touche */
+    var PF = {
+      'pf-intro': "Votre profil. Ajoutez votre photo, votre nom, ce que vous faites et votre région. Ces informations servent à vous proposer les bonnes opportunités.",
+      'pf-photo': "Touchez l'appareil photo pour ajouter votre photo. Touchez l'image à côté pour ajouter le logo de votre structure. C'est facultatif.",
+      'pf-nom': "Votre nom complet. Par exemple : Awa Ndiaye.",
+      'pf-type': "Vous êtes : producteur seul, GIE, coopérative, ou acheteur professionnel. Touchez votre choix.",
+      'pf-org': "Le nom de votre structure, par exemple le nom de votre GIE. C'est facultatif.",
+      'pf-marche': "Le nom que les acheteurs voient sur vos offres au Marché. Si vous ne mettez rien, on affiche le nom de votre structure.",
+      'pf-region': "Votre région. Touchez la liste pour la choisir.",
+      'pf-filieres': "Vos filières. Touchez les images de ce que vous produisez. Vous pouvez en choisir plusieurs.",
+      'pf-mode': "Comment utiliser l'appli. Mode écoute : vous écoutez les explications. Mode lecture : vous lisez les écrans.",
+      'pf-enregistrer': "Quand tout est prêt, touchez le grand bouton vert en bas pour enregistrer."
+    };
+    var sayLang = ((st.state && st.state.audioLang) || (st.profile && st.profile.lang) || st.lang) === 'WO' ? 'WO' : 'FR';
+    var listening = !st.state || !st.state.mode || st.state.mode === 'SIMPLE';
+    var cur = null;
+    function sayStop() {
+      if (cur && cur.audio) { try { cur.audio.pause(); } catch (e) {} }
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      if (cur && cur.btn) cur.btn.classList.remove('ring-4');
+      cur = null;
+    }
+    function sayFr(text, me) {
+      var sy = window.speechSynthesis;
+      if (!sy || !window.SpeechSynthesisUtterance) return;
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 0.9;
+      u.onend = function () { if (cur === me) sayStop(); };
+      try { sy.cancel(); sy.speak(u); } catch (e) {}
+    }
+    function say(id, text, btn) {
+      var again = cur && cur.id === id;
+      sayStop();
+      if (again && btn) return;               // deuxième appui : on arrête
+      var me = cur = { id: id, btn: btn, audio: null };
+      if (btn) btn.classList.add('ring-4');
+      text = text || PF[id] || '';
+      if (sayLang !== 'WO' || !id) return sayFr(text, me);
+      var a = new Audio('assets/audio/wo/' + id + '.mp3'), fell = false;
+      var back = function () { if (fell || cur !== me) return; fell = true; me.audio = null; sayFr(text, me); };
+      a.onerror = back; a.onended = function () { if (cur === me) sayStop(); };
+      me.audio = a; var pr = a.play(); if (pr && pr.catch) pr.catch(back);
+    }
+    function sayButton(id, big) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-label', 'Écouter');
+      b.className = (big ? 'w-10 h-10' : 'w-8 h-8') + ' rounded-full bg-amber-300 text-xamle-text flex items-center justify-center shrink-0 shadow-sm ring-amber-200';
+      b.innerHTML = '<i data-lucide="volume-2" class="' + (big ? 'w-5 h-5' : 'w-4 h-4') + '"></i>';
+      b.addEventListener('click', function (e) { e.preventDefault(); say(id, null, b); });
+      return b;
+    }
+    function rowWithSay(el, id) {          // met le titre et le haut-parleur sur une même ligne
+      if (!el) return;
+      if (el.tagName === 'LEGEND') { var sp = document.createElement('span'); while (el.firstChild) sp.appendChild(el.firstChild); el.appendChild(sp); el.style.display = 'flex'; el.style.alignItems = 'center'; el.style.justifyContent = 'space-between'; el.style.width = '100%'; el.style.gap = '8px'; el.appendChild(sayButton(id)); return; }
+      var row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2';
+      el.parentNode.insertBefore(row, el); row.appendChild(el); row.appendChild(sayButton(id));
+    }
+    (function placeSay() {
+      var h1 = document.querySelector('main h1'); if (h1) { h1.classList.add('flex-1'); h1.parentNode.appendChild(sayButton('pf-intro', true)); }
+      var grid = document.getElementById('photo-pick'); grid = grid && grid.closest('.grid');
+      if (grid) { var r = document.createElement('div'); r.className = 'flex items-center justify-between gap-2'; r.innerHTML = '<span class="text-sm font-semibold">Photo et logo</span>'; r.appendChild(sayButton('pf-photo')); grid.parentNode.insertBefore(r, grid); }
+      rowWithSay(document.querySelector('label[for="name"]'), 'pf-nom');
+      var legs = document.querySelectorAll('#profil-form legend');
+      Array.prototype.forEach.call(legs, function (lg) {
+        var t = lg.textContent;
+        rowWithSay(lg, /Vous êtes/.test(t) ? 'pf-type' : /Filières/.test(t) ? 'pf-filieres' : /utiliser/.test(t) ? 'pf-mode' : 'pf-intro');
+      });
+      rowWithSay(document.querySelector('label[for="org"]'), 'pf-org');
+      rowWithSay(document.querySelector('label[for="marketName"]'), 'pf-marche');
+      rowWithSay(document.querySelector('label[for="region"]'), 'pf-region');
+      var sub = document.getElementById('profil-submit');
+      if (sub) { var w = sub.parentNode; w.classList.add('flex', 'items-center', 'gap-2'); w.appendChild(sayButton('pf-enregistrer', true)); }
+    })();
+    // En mode écoute : chaque choix touché est lu (filière, type, mode, région)
+    document.getElementById('profil-form').addEventListener('change', function (e) {
+      if (!listening) return;
+      var t = e.target, lab = t.closest && t.closest('label'), txt = '';
+      if (t.name === 'filieres[]') { var n = lab && lab.querySelector('.fil-name'); txt = (n ? n.textContent : t.value) + (t.checked ? ' : choisi.' : ' : retiré.'); }
+      else if (t.name === 'type' || t.name === 'mode') txt = lab ? lab.textContent.replace(/[✓\s]+/g, ' ').trim() : '';
+      else if (t.id === 'region') txt = 'Région : ' + t.value;
+      if (txt) say('', txt.replace(/\u00ad/g, ''));
+    });
+
     var f = document.getElementById('profil-form');
     var p = st.profile;
     // Photo de profil et logo : réduits à 256 px et gardés sur le téléphone
@@ -233,6 +315,12 @@
       if (filBoxes.length) addNote(filBoxes[0].closest('fieldset'), 'Activités de votre dossier formalisé. Pour les changer, contactez votre conseiller.');
     }
     if (p && p.marketName) f.marketName.value = p.marketName;
+    // Mode écoute / lecture (seulement pour les producteurs, GIE et coopératives)
+    var curMode = (st.state || {}).mode;
+    var mIn = f.querySelector('input[name="mode"][value="' + curMode + '"]'); if (mIn) mIn.checked = true;
+    function paintModeBox() { var t = f.querySelector('input[name="type"]:checked'); document.getElementById('mode-box').classList.toggle('hidden', !!t && t.value === 'ACHETEUR'); }
+    Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) { r.addEventListener('change', paintModeBox); });
+    paintModeBox();
 
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -262,6 +350,8 @@
         state.dossier.activites = fil.slice(); state.dossier.activite = fil.join(', ');
         state.dossier.commune = f.region.value;
       }
+      var modeEl = f.querySelector('input[name="mode"]:checked');
+      if (typeEl.value !== 'ACHETEUR' && modeEl && modeEl.value !== state.mode) { state.mode = modeEl.value; state.simpleView = null; state.simpleSell = null; }
       S.set({ profile: profile, state: state });
       // Vérifie que le téléphone a bien enregistré (mémoire pleine = rien n'est gardé)
       var back = S.get().profile || {};

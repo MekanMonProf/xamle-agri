@@ -556,8 +556,8 @@
     'suivi-4': 'Vos documents sont en cours de préparation. Vous serez prévenu dès qu\'ils seront prêts.',
     'suivi-fin': 'Félicitations ! Votre formalisation est terminée. Vos documents sont disponibles dans l\'application.',
     'mode-choix': 'Bienvenue sur XAMLE AGRI. Si vous lisez bien, touchez le livre. Si vous préférez écouter, touchez l\'oreille.',
-    'mode-lire': 'Je lis bien : la version complète, avec tous les écrans.',
-    'mode-ecouter': 'Je préfère écouter : la version simple, avec des images et des boutons pour écouter.',
+    'mode-lire': 'Je lis bien : le mode lecture, avec tous les écrans.',
+    'mode-ecouter': 'Je préfère écouter : le mode écoute, avec des images et des boutons pour écouter.',
     'h-formaliser': 'Me formaliser : créez votre GIE ou votre entreprise sans vous déplacer.',
     'h-dossier': 'Mes documents : vos numéros NINEA et RCCM, vos documents, les structures qui accompagnent et les offres des partenaires.',
     'h-vendre': 'Marché. Dans Achats : les produits des autres vendeurs. Dans Ventes : vos produits. Pour vendre votre récolte, touchez le bouton vert Vendre, en bas de l\'écran.',
@@ -1811,12 +1811,12 @@
     stopAudio(); appState.mode = m; appState.simpleSell = null; appState.simpleView = null; saveNow();
     updateModeLabel();
     switchTab('accueil');
-    if (!first) showToast(m === 'SIMPLE' ? 'Version simple activée.' : 'Version complète activée.');
+    if (!first) showToast(m === 'SIMPLE' ? 'Mode écoute activé.' : 'Mode lecture activé.');
   }
   function toggleMode() { setMode(isSimple() ? 'COMPLET' : 'SIMPLE'); }
   function updateModeLabel() {
     var el = $('mode-toggle');
-    if (el) el.textContent = isSimple() ? 'Version complète' : 'Version simple';
+    if (el) el.textContent = isSimple() ? 'Mode lecture' : 'Mode écoute';
   }
 
   function bigChoice(onclick, icon, color, label, audioId) {
@@ -1833,7 +1833,7 @@
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white border border-slate-200"><span class="flex items-center gap-2 text-[13px] font-bold"><i data-lucide="languages" class="w-5 h-5 text-xamle-green"></i>Langue de la voix</span>' + audioToggle() + '</div>' +
         bigChoice("setMode('COMPLET')", 'book-open', 'bg-xamle-blueLight text-xamle-blue', 'Je lis bien', 'mode-lire') +
         bigChoice("setMode('SIMPLE')", 'ear', 'bg-amber-100 text-amber-800', 'Je préfère écouter', 'mode-ecouter') +
-        '<p class="text-[12px] text-slate-500 text-center">Vous pourrez changer à tout moment.</p>' +
+        '<p class="text-[12px] text-slate-500 text-center">Vous pourrez changer dans votre profil.</p>' +
       '</div>';
   }
 
