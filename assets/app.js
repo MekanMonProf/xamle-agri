@@ -1636,6 +1636,33 @@
       '</div>';
   }
 
+  /* Bandeau réseau : prévient quand il n'y a plus de réseau, et quand il revient */
+  AUDIO_TEXTS['reseau-off'] = "Pas de réseau. Vous pouvez continuer à utiliser l'appli. Votre dossier, vos demandes d'aide et vos offres partiront dès que le réseau revient. Pour acheter ou répondre à un acheteur, il faut du réseau.";
+  var netTimer = null;
+  function paintNet(back) {
+    var bar = $('net-bar');
+    if (!bar) {
+      var pilot = document.querySelector('.bg-amber-50.border-b'); if (!pilot) return;
+      bar = document.createElement('div'); bar.id = 'net-bar'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite');
+      bar.className = 'hidden px-4 py-2 flex items-center gap-2.5 text-white text-[13px] font-bold z-20';
+      pilot.parentNode.insertBefore(bar, pilot.nextSibling);
+    }
+    clearTimeout(netTimer);
+    if (!navigator.onLine) {
+      bar.style.background = '#334155';
+      bar.innerHTML = '<i data-lucide="wifi-off" class="w-5 h-5 shrink-0"></i><span class="flex-1 leading-snug">Pas de réseau. Vos envois partiront dès que le réseau revient.</span>' + miniSayBtn('reseau-off');
+      bar.classList.remove('hidden');
+    } else if (back) {
+      bar.style.background = '#2f7d72';
+      bar.innerHTML = '<i data-lucide="wifi" class="w-5 h-5 shrink-0"></i><span class="flex-1">Réseau revenu : envoi en cours…</span>';
+      bar.classList.remove('hidden');
+      netTimer = setTimeout(function () { bar.classList.add('hidden'); }, 4000);
+    } else bar.classList.add('hidden');
+    try { lucide.createIcons(); } catch (e) {}
+  }
+  window.addEventListener('offline', function () { paintNet(false); });
+  window.addEventListener('online', function () { paintNet(true); });
+
   /* Économie de données : photo du Marché chargée seulement sur demande */
   function saverOn() {
     var v = appState.dataSaver; if (v === true || v === false) return v;
@@ -3081,6 +3108,7 @@
   if (window.XamleRemote) {
     applyRemote(window.XamleRemote.cached());
     window.XamleRemote.setSaver(saverOn());
+    paintNet(false);
     window.XamleRemote.load().then(applyRemote).catch(function (e) { console.warn('[XAMLE] Contenus hors ligne :', e.message); });
   }
 })();
