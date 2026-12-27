@@ -1,6 +1,6 @@
 /* XAMLE AGRI — service worker : installation et fonctionnement hors connexion.
  * Changez VERSION à chaque mise à jour pour forcer le rafraîchissement du cache. */
-var VERSION = 'xamle-v20261227e';
+var VERSION = 'xamle-v20261227f';
 var LOGOS = 'xamle-logos-v1';
 // Audios wolof : gardés dans le téléphone dès l'installation, pour écouter sans réseau.
 // Ce cache n'est pas vidé à chaque mise à jour. Changer AUDIO seulement si un audio est réenregistré.

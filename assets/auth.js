@@ -170,6 +170,7 @@
       'pf-marche': "Le nom que les acheteurs voient sur vos offres au Marché. Si vous ne mettez rien, on affiche le nom de votre structure.",
       'pf-region': "Votre région. Touchez la liste pour la choisir.",
       'pf-filieres': "Vos filières. Touchez les images de ce que vous produisez. Vous pouvez en choisir plusieurs.",
+      'pf-langue': "La langue de la voix : français ou wolof. Touchez votre choix.",
       'pf-mode': "Comment utiliser l'appli. Mode écoute : vous écoutez les explications. Mode lecture : vous lisez les écrans.",
       'pf-donnees': "Économie de données. Si vous l'allumez, les photos du Marché ne se chargent que si vous les touchez. Cela coûte moins de crédit internet.",
       'pf-enregistrer': "Quand tout est prêt, touchez le grand bouton vert en bas pour enregistrer."
@@ -225,7 +226,7 @@
       var legs = document.querySelectorAll('#profil-form legend');
       Array.prototype.forEach.call(legs, function (lg) {
         var t = lg.textContent;
-        rowWithSay(lg, /Vous êtes/.test(t) ? 'pf-type' : /Filières/.test(t) ? 'pf-filieres' : /utiliser/.test(t) ? 'pf-mode' : /données/.test(t) ? 'pf-donnees' : 'pf-intro');
+        rowWithSay(lg, /Vous êtes/.test(t) ? 'pf-type' : /Filières/.test(t) ? 'pf-filieres' : /utiliser/.test(t) ? 'pf-mode' : /données/.test(t) ? 'pf-donnees' : /Langue/.test(t) ? 'pf-langue' : 'pf-intro');
       });
       rowWithSay(document.querySelector('label[for="org"]'), 'pf-org');
       rowWithSay(document.querySelector('label[for="marketName"]'), 'pf-marche');
@@ -235,9 +236,11 @@
     })();
     // En mode écoute : chaque choix touché est lu (filière, type, mode, région)
     document.getElementById('profil-form').addEventListener('change', function (e) {
+      if (e.target.name === 'voix') sayLang = e.target.value;
       if (!listening) return;
       var t = e.target, lab = t.closest && t.closest('label'), txt = '';
       if (t.name === 'filieres[]') { var n = lab && lab.querySelector('.fil-name'); txt = (n ? n.textContent : t.value) + (t.checked ? ' : choisi.' : ' : retiré.'); }
+      else if (t.name === 'voix') { sayLang = t.value; txt = t.value === 'WO' ? 'Wolof' : 'Français'; }
       else if (t.name === 'type' || t.name === 'mode') txt = lab ? lab.textContent.replace(/[✓\s]+/g, ' ').trim() : '';
       else if (t.id === 'region') txt = 'Région : ' + t.value;
       else if (t.id === 'dataSaver') txt = t.checked ? 'Économie de données : allumée.' : 'Économie de données : éteinte.';
@@ -323,6 +326,8 @@
     function paintModeBox() { var t = f.querySelector('input[name="type"]:checked'); document.getElementById('mode-box').classList.toggle('hidden', !!t && t.value === 'ACHETEUR'); }
     Array.prototype.forEach.call(f.querySelectorAll('input[name="type"]'), function (r) { r.addEventListener('change', paintModeBox); });
     paintModeBox();
+    var curVoix = (st.state && st.state.audioLang) || (p && p.lang) || st.lang || 'FR';
+    var vIn = f.querySelector('input[name="voix"][value="' + (curVoix === 'WO' ? 'WO' : 'FR') + '"]'); if (vIn) vIn.checked = true;
     // Économie de données : réglage choisi, sinon allumée d'office sur réseau lent ou « économiseur de données »
     var dsVal = (st.state || {}).dataSaver, conn = navigator.connection;
     var dsStart = dsVal === true || dsVal === false ? dsVal : !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
@@ -357,6 +362,8 @@
         state.dossier.commune = f.region.value;
       }
       var modeEl = f.querySelector('input[name="mode"]:checked');
+      var vxEl = f.querySelector('input[name="voix"]:checked');
+      if (vxEl) { state.audioLang = vxEl.value; profile.lang = vxEl.value; }
       var dsEl = document.getElementById('dataSaver');
       if (dsEl && dsEl.checked !== dsStart) state.dataSaver = dsEl.checked;
       if (typeEl.value !== 'ACHETEUR' && modeEl && modeEl.value !== state.mode) { state.mode = modeEl.value; state.simpleView = null; state.simpleSell = null; }
