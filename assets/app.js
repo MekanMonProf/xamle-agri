@@ -471,6 +471,7 @@
     var d = appState.dossier;
     if (!d || !d.envoyeLe || !vocalMode() || d.suiviEntendu === d.suivi) return;
     d.suiviEntendu = d.suivi; saveState();
+    if (d.parcours === 'EXISTANT') return setTimeout(function () { speak(d.suivi >= 5 ? 'v-fin' : 'v-envoye'); }, 400);
     setTimeout(function () { speak(d.suivi >= SUIVI.length ? 'suivi-fin' : 'suivi-' + Math.max(1, d.suivi)); }, 400);
   }
   function closeDossier() { stopAudio(); appState.openDossier = false; if (isSimple()) return switchTab('accueil'); renderFormalisation(); afterRender(); }
@@ -733,12 +734,139 @@
       '<span class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ' + (on ? 'border-xamle-green bg-xamle-green text-white' : 'border-slate-300') + '">' + (on ? '<i data-lucide="check" class="w-4 h-4"></i>' : '') + '</span></button>';
   }
 
+  /* ---------- Producteur déjà formalisé ailleurs : vérification de ses papiers ----------
+   * Même fiche « dossier » (type VERIFICATION côté base) : statut 1 = papiers reçus,
+   * 2 = vérification en cours, 5 = vérifié (le producteur est alors considéré formalisé). */
+  var VERIF_SUIVI = ['Papiers envoyés', 'Vérification par un conseiller', 'Vérifié : vous êtes reconnu formalisé'];
+  var VERIF_ICONS = ['send', 'user-check', 'badge-check'];
+  AUDIO_TEXTS['parcours-q'] = 'Votre activité est-elle déjà formalisée ? Si vous avez déjà un NINEA, touchez : je suis déjà formalisé. Sinon, touchez : je ne suis pas encore formalisé.';
+  AUDIO_TEXTS['parcours-nouveau'] = 'Je ne suis pas encore formalisé. XAMLE AGRI fait les démarches avec vous.';
+  AUDIO_TEXTS['parcours-existant'] = 'Je suis déjà formalisé. J\'ai déjà mon NINEA. Un conseiller vérifie mes papiers.';
+  AUDIO_TEXTS['v-statut'] = 'Votre statut : vous travaillez seul, en GIE, ou en coopérative ?';
+  AUDIO_TEXTS['v-nom'] = 'Le nom de votre structure, tel qu\'il est écrit sur vos papiers.';
+  AUDIO_TEXTS['v-numeros'] = 'Vos numéros. Écrivez votre numéro NINEA. Le numéro RCCM, seulement si vous en avez un. Si vous ne savez pas écrire, demandez à un proche ou à votre conseiller.';
+  AUDIO_TEXTS['v-papiers'] = 'Prenez en photo vos papiers : l\'attestation NINEA, le papier d\'enregistrement de votre structure, et votre carte d\'identité, recto et verso.';
+  AUDIO_TEXTS['v-accord'] = 'Cochez la case pour accepter que XAMLE AGRI utilise ces papiers seulement pour vérifier votre formalisation.';
+  AUDIO_TEXTS['v-envoye'] = 'Vos papiers sont envoyés. Un conseiller XAMLE AGRI va les vérifier. Vous recevrez une notification.';
+  AUDIO_TEXTS['v-fin'] = 'Félicitations, vos papiers sont vérifiés. Vous pouvez maintenant vendre au Marché et demander des aides.';
+  function dossierPristine(d) { return !d.envoyeLe && d.step === 1 && !d.prefs && !Object.keys(d.pieces || {}).length; }
+  function parcoursChoice() {
+    var card = function (p, img, icon, title, sub, aid) {
+      return '<div class="relative"><button type="button" onclick="setParcours(\'' + p + '\')" class="card w-full text-left flex items-center gap-3 !p-3 hover:border-xamle-green">' +
+        '<span class="w-16 h-16 rounded-2xl ' + img + ' flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-9 h-9"></i></span>' +
+        '<span class="flex-1 min-w-0" style="padding-right:44px"><span class="block text-[16px] font-extrabold leading-tight">' + title + '</span><span class="block text-[12.5px] text-slate-600 leading-snug mt-0.5">' + sub + '</span></span></button>' +
+        '<span class="absolute right-3 top-1/2 -translate-y-1/2">' + miniSayBtn(aid) + '</span></div>';
+    };
+    return '<div class="card space-y-3">' + qTitle('circle-help', 'Votre activité est-elle déjà formalisée ?', 'parcours-q') + '</div>' +
+      card('NOUVEAU', 'bg-amber-100 text-amber-800', 'file-plus-2', 'Je ne suis pas encore formalisé', 'XAMLE AGRI fait les démarches avec vous.', 'parcours-nouveau') +
+      card('EXISTANT', 'bg-xamle-greenPale text-xamle-green', 'badge-check', 'Je suis déjà formalisé', 'J\'ai déjà mon NINEA. Un conseiller vérifie mes papiers.', 'parcours-existant');
+  }
+  function setParcours(p) {
+    var d = dossier(); stopAudio();
+    d.parcours = p;
+    if (p === 'EXISTANT') {
+      if (!d.membresCat) d.membresCat = catFromType(P.type) || 'SEUL';
+      d.ninea = d.ninea || ''; d.rccm = d.rccm || '';
+      if (!(d.nom || '').trim()) d.nom = (P.org || '').trim();
+      if (d.membres[0] && !d.membres[0].nom) { d.membres[0].nom = P.name || ''; d.membres[0].tel = P.phone || ''; }
+      d.activites = (P.filieres || []).slice(); d.activite = d.activites[0] || ''; d.commune = P.region || d.commune;
+    }
+    saveNow(); $('main-content').scrollTop = 0; renderDossier(); afterRender();
+    if (p === 'EXISTANT' && vocalMode()) setTimeout(function () { speak('v-statut'); }, 300);
+    else if (p !== 'EXISTANT') autoSpeak();
+  }
+  function verifRegistreLabel(d) {
+    return d.membresCat === 'GRAND' ? 'Agrément de la coopérative' : d.membresCat === 'PETIT' ? 'Récépissé ou RCCM du GIE' : 'RCCM (si vous en avez un)';
+  }
+  function verifMissing(d) {
+    var m = [];
+    if (!(d.nom || '').trim()) m.push('le nom de la structure');
+    if ((d.ninea || '').replace(/\D/g, '').length < 7) m.push('le numéro NINEA');
+    if (!d.pieces['v-ninea']) m.push('la photo de l\'attestation NINEA');
+    if (d.membresCat !== 'SEUL' && !d.pieces['v-registre']) m.push('la photo du ' + (d.membresCat === 'GRAND' ? 'l\'agrément' : 'récépissé ou RCCM'));
+    if (!cniPhoto(d, 0, 'recto') || !cniPhoto(d, 0, 'verso')) m.push('votre carte d\'identité (recto et verso)');
+    if (!d.consentDonnees) m.push('votre accord');
+    return m;
+  }
+  function verifForm(d) {
+    var cat = function (c, label) { return bigToggle("dossierSet('membresCat','" + c + "',true)", d.membresCat === c, c === 'SEUL' ? 'user-round' : c === 'PETIT' ? 'users' : 'users-round', label); };
+    var miss = verifMissing(d);
+    return '<div class="card space-y-3">' + qTitle('users', 'Votre statut', 'v-statut') +
+        '<div class="grid grid-cols-3 gap-2">' + cat('SEUL', 'Seul') + cat('PETIT', 'GIE') + cat('GRAND', 'Coopérative') + '</div></div>' +
+      '<div class="card space-y-2.5">' + qTitle('store', 'Nom de votre structure', 'v-nom') +
+        '<input type="text" value="' + esc(d.nom || '') + '" oninput="dossierSet(\'nom\', this.value); verifPaint()" maxlength="80" class="field-sm" placeholder="Ex. : GIE Bokk Jom"></div>' +
+      '<div class="card space-y-2.5">' + qTitle('hash', 'Vos numéros', 'v-numeros') +
+        '<label class="block"><span class="field-label">Numéro NINEA <span class="text-red-700">*</span></span><input type="text" inputmode="numeric" value="' + esc(d.ninea || '') + '" oninput="dossierSet(\'ninea\', this.value); verifPaint()" maxlength="20" class="field-sm tabular-nums" placeholder="Ex. : 012345678"></label>' +
+        '<label class="block"><span class="field-label">Numéro RCCM (si vous en avez un)</span><input type="text" value="' + esc(d.rccm || '') + '" oninput="dossierSet(\'rccm\', this.value); verifPaint()" maxlength="40" class="field-sm" placeholder="Ex. : SN-THS-2024-C-00123"></label></div>' +
+      '<div class="card space-y-2.5">' + qTitle('camera', 'Photos de vos papiers', 'v-papiers') +
+        photoSlot('v-ninea', 'Attestation NINEA', d) +
+        photoSlot('v-registre', verifRegistreLabel(d), d) +
+        cniBlock(d, d.membres[0] || { nom: P.name }, 0) + '</div>' +
+      '<div class="card space-y-2.5">' + qTitle('shield-check', 'Votre accord', 'v-accord') +
+        consentBox('consentDonnees', !!d.consentDonnees, 'shield-check', '<b>Mes papiers.</b> J\'accepte que XAMLE AGRI utilise ces papiers <b>uniquement pour vérifier ma formalisation</b>, conformément à la loi n° 2008-12 sur les données personnelles.') +
+        dataRightsDetails() + '</div>' +
+      '<p id="v-miss" class="text-[12.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5' + (miss.length ? '' : ' hidden') + '"><b>Il manque :</b> <span>' + esc(miss.join(', ')) + '</span>.</p>' +
+      '<button type="button" id="v-send" onclick="verifSubmit()" class="btn-primary w-full gap-2' + (miss.length ? ' opacity-60' : ' cta-pulse') + '"><i data-lucide="send" class="w-5 h-5"></i>Envoyer pour vérification</button>' +
+      '<button type="button" onclick="setParcours(null)" class="w-full py-2 text-[13px] font-bold text-slate-500 underline">Je ne suis pas encore formalisé</button>';
+  }
+  function verifPaint() {   // met à jour « Il manque » et le bouton pendant la saisie, sans tout redessiner
+    var d = dossier(), miss = verifMissing(d), box = $('v-miss'), b = $('v-send');
+    if (box) { box.classList.toggle('hidden', !miss.length); box.querySelector('span').textContent = miss.join(', '); }
+    if (b) { b.classList.toggle('opacity-60', !!miss.length); b.classList.toggle('cta-pulse', !miss.length); }
+  }
+  function verifSubmit() {
+    var d = dossier(), miss = verifMissing(d);
+    if (miss.length) { showToast('Il manque : ' + miss[0] + '.'); return; }
+    d.envoyeLe = new Date().toISOString(); d.suivi = 1; d.remote = null;
+    $('main-content').scrollTop = 0;
+    renderDossier(); afterRender(); saveNow();
+    showToast('Papiers envoyés ! Un conseiller XAMLE AGRI va les vérifier.');
+    if (vocalMode()) { d.suiviEntendu = d.suivi; setTimeout(function () { speak('v-envoye'); }, 400); }
+    syncDossier();
+  }
+  function verifStep(d) { return d.suivi >= 5 ? 3 : Math.min(Math.max(d.suivi, 1), 2); }   // étapes faites
+  function verifSuivi(d) {
+    var date = new Date(d.envoyeLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var done = verifStep(d), finished = d.suivi >= 5;
+    return '<div class="p-3 rounded-xl ' + (finished ? 'bg-xamle-green text-white' : 'bg-xamle-greenPale text-xamle-green') + ' text-[13px] font-semibold flex gap-2 items-center"><i data-lucide="badge-check" class="w-5 h-5 shrink-0"></i><span class="flex-1">' +
+        (finished ? 'Papiers vérifiés : vous êtes reconnu formalisé.' : 'Papiers envoyés le ' + date) + '</span>' + sayBtn(finished ? 'v-fin' : 'v-envoye') + '</div>' +
+      (d.remote
+        ? '<div class="flex items-center gap-2 text-[12.5px] text-slate-600 px-1"><i data-lucide="hash" class="w-4 h-4 text-xamle-green"></i><span>Demande n° <b class="text-xamle-text">' + esc(d.remote.numero) + '</b> · reçue par XAMLE AGRI</span></div>'
+        : '<div class="flex items-center gap-2 text-[12.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"><i data-lucide="wifi-off" class="w-4 h-4 shrink-0"></i><span>Papiers gardés dans le téléphone : ils partiront tout seuls dès que le réseau revient.</span></div>') +
+      (d.noteConseiller ? '<div class="card !p-3 flex gap-2 items-start"><i data-lucide="message-square-text" class="w-5 h-5 text-xamle-blue shrink-0"></i><span class="text-[13px]"><b>Message du conseiller :</b> ' + esc(d.noteConseiller) + '</span></div>' : '') +
+      '<ol class="card !py-1">' + VERIF_SUIVI.map(function (s, i) {
+        var state = i < done ? 'done' : i === done ? 'current' : 'todo';
+        var bullet = state === 'done' ? '<span class="step-dot bg-xamle-green text-white"><i data-lucide="check" class="w-4 h-4"></i></span>'
+          : '<span class="step-dot ' + (state === 'current' ? 'border-2 border-xamle-green text-xamle-green' : 'border border-slate-300 text-slate-400') + '"><i data-lucide="' + VERIF_ICONS[i] + '" class="w-4 h-4"></i></span>';
+        return '<li class="flex gap-3 items-center py-2.5' + (i ? ' border-t border-slate-100' : '') + '">' + bullet +
+          '<span class="text-[14px] ' + (state === 'current' ? 'font-bold' : 'font-semibold') + '">' + s + (state === 'current' ? ' <span class="pill bg-amber-100 text-amber-900 ml-1">En cours</span>' : '') + '</span></li>';
+      }).join('') + '</ol>' +
+      (finished ? numbersCard(d) : '') +
+      verifPapersCard(d) +
+      '<button type="button" onclick="callAdvisor()" class="btn-outline w-full gap-2"><i data-lucide="headset" class="w-5 h-5"></i>Contacter mon conseiller</button>' +
+      '<div class="rounded-xl border border-dashed border-slate-300 p-3 space-y-2"><p class="text-[11.5px] font-bold uppercase text-slate-500">Démonstration</p>' +
+        (finished ? '<button type="button" onclick="dossierRestart()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Recommencer (démo)</button>'
+          : d.remote ? '<p class="text-[11.5px] text-slate-500">Votre conseiller valide vos papiers depuis l\'espace conseiller : cet écran se met à jour tout seul.</p>'
+          : '<button type="button" onclick="verifDemoOk()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold">Papiers vérifiés (démo)</button>') + '</div>';
+  }
+  function verifPapersCard(d) {
+    var items = [['v-ninea', 'Attestation NINEA'], ['v-registre', verifRegistreLabel(d)], ['cni-0-recto', 'CNI recto'], ['cni-0-verso', 'CNI verso']]
+      .filter(function (x) { return d.pieces[x[0]]; });
+    return '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes papiers</h2>' +
+      '<div class="grid grid-cols-2 gap-2">' + items.map(function (x) {
+        return '<button type="button" onclick="zoomPhoto(this.querySelector(\'img\').src)" class="text-left"><img src="' + d.pieces[x[0]] + '" alt="" class="w-full h-24 object-cover rounded-xl border border-slate-200"><span class="block text-[11.5px] font-bold mt-1">' + esc(x[1]) + '</span></button>';
+      }).join('') + '</div></div>';
+  }
+  function verifDemoOk() { var d = dossier(); d.suivi = 5; saveNow(); renderDossier(); afterRender(); showToast('Papiers vérifiés : vous êtes reconnu formalisé.'); if (vocalMode()) speak('v-fin'); }
+
   function renderDossier() {
     var d = dossier();
     var head = '<div class="flex items-center gap-1"><button type="button" onclick="closeDossier()" aria-label="Retour" class="p-2 -ml-2 rounded-full"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>' +
-      '<h1 class="flex-1 text-[17px] font-extrabold">Me formaliser</h1>' + (isSimple() && d.prefs ? '' : audioToggle()) + '</div>';
+      '<h1 class="flex-1 text-[17px] font-extrabold">' + (d.parcours === 'EXISTANT' ? 'Je suis déjà formalisé' : 'Me formaliser') + '</h1>' + (isSimple() && (d.prefs || d.parcours === 'EXISTANT') ? '' : audioToggle()) + '</div>';
     var html;
-    if (d.envoyeLe) html = head + dossierSuivi(d);
+    if (d.envoyeLe) html = head + (d.parcours === 'EXISTANT' ? verifSuivi(d) : dossierSuivi(d));
+    else if (!d.parcours && dossierPristine(d)) html = head + parcoursChoice();
+    else if (d.parcours === 'EXISTANT') html = head + verifForm(d);
     else if (isSimple() && !d.prefs) html = head + dossierPrefs();
     else html = head + stepper(d.step) + [null, dossierStep1, dossierStep2, dossierStep3, dossierStep4][d.step](d) + dossierNav(d) + (d.step === 1 ? demoProfileBlock() : '');
     $('main-content').innerHTML = '<div class="space-y-3.5">' + html + '</div>';
@@ -838,6 +966,13 @@
     setTimeout(function () { var el = document.querySelector('#main-content .cta-pulse'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
   }
   function nextPieceKey(d) {
+    if (d.parcours === 'EXISTANT') {
+      if (!d.pieces['v-ninea']) return 'v-ninea';
+      if (d.membresCat !== 'SEUL' && !d.pieces['v-registre']) return 'v-registre';
+      if (!cniPhoto(d, 0, 'recto')) return 'cni-0-recto';
+      if (!cniPhoto(d, 0, 'verso')) return 'cni-0-verso';
+      return null;
+    }
     for (var i = 0; i < d.membres.length; i++) {
       if (!cniPhoto(d, i, 'recto')) return 'cni-' + i + '-recto';
       if (!cniPhoto(d, i, 'verso')) return 'cni-' + i + '-verso';
@@ -984,6 +1119,7 @@
   function isFormalized() { var d = appState.dossier; return !!(d && d.envoyeLe && d.suivi >= SUIVI.length); }
   // Numéros NINEA et RCCM (spécimens de démonstration, fixés une fois pour le dossier)
   function dossierNumbers(d) {
+    if (d.parcours === 'EXISTANT') return { ninea: (d.ninea || '').trim() || '—', rccm: (d.rccm || '').trim() || 'Non renseigné' };
     if (!d.numeros) {
       var seed = String(d.envoyeLe || '') + (d.nom || '');
       var h = 0; for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 1000000007;
@@ -1007,12 +1143,13 @@
       return '<div class="flex items-center gap-3 p-3 rounded-2xl bg-white border-2 border-xamle-green/30">' +
         '<span class="w-12 h-12 rounded-xl bg-xamle-greenPale text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="' + icon + '" class="w-6 h-6"></i></span>' +
         '<span class="flex-1 min-w-0"><span class="block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">' + label + '</span>' +
-        '<span class="block ' + (value.length > 14 ? 'text-[15px] tracking-normal' : 'text-[20px] tracking-wide') + ' font-extrabold tabular-nums text-xamle-text whitespace-nowrap">' + value + '</span></span>' +
+        '<span class="block ' + (value.length > 14 ? 'text-[15px] tracking-normal' : 'text-[20px] tracking-wide whitespace-nowrap') + ' font-extrabold tabular-nums text-xamle-text"' + (value.length > 14 ? ' style="word-break:break-all"' : '') + '>' + value + '</span></span>' +
         '<button type="button" onclick="copyText(\'' + value + '\')" aria-label="Copier le numéro ' + label + '" class="w-10 h-10 rounded-full bg-xamle-bg text-xamle-green flex items-center justify-center shrink-0"><i data-lucide="copy" class="w-5 h-5"></i></button></div>';
     };
     return '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="hash" class="w-5 h-5 text-xamle-green"></i>Mes numéros</h2>' +
       row('hash', 'NINEA', n.ninea) + row('landmark', 'RCCM', n.rccm) +
-      '<p class="text-[11.5px] font-semibold text-red-700">Numéros de démonstration (spécimen) — sans valeur officielle.</p></div>';
+      (d.parcours === 'EXISTANT' ? '<p class="text-[11.5px] text-slate-500">Numéros donnés par vous et vérifiés par votre conseiller.</p></div>'
+        : '<p class="text-[11.5px] font-semibold text-red-700">Numéros de démonstration (spécimen) — sans valeur officielle.</p></div>');
   }
 
   /* Documents « spécimen » générés à partir des informations du dossier */
@@ -1153,7 +1290,10 @@
       forme: (STATUTS[d.membresCat] || STATUTS.SEUL).nom, nom_activite: d.nom, activite: d.activite,
       commune: d.commune, adresse: d.adresse, membres: d.membres, pieces: d.pieces,
       paiement: d.paiement, tel_paiement: d.telPaiement, langue: appState.audioLang === 'WO' ? 'Wolof' : 'Français',
-      consentement: { mandat: !!d.autorisation, donnees: !!d.consentDonnees, loi: '2008-12', accepte_le: d.envoyeLe }
+      consentement: { mandat: !!d.autorisation, donnees: !!d.consentDonnees, loi: '2008-12', accepte_le: d.envoyeLe },
+      type: d.parcours === 'EXISTANT' ? 'VERIFICATION' : 'FORMALISATION',
+      ninea: d.parcours === 'EXISTANT' ? (d.ninea || '').trim() : null,
+      rccm: d.parcours === 'EXISTANT' ? (d.rccm || '').trim() : null
     };
   }
   function refreshView() {
@@ -1173,8 +1313,9 @@
       if (appState.dossier !== d) return;
       d.remote = { id: r.id, numero: r.numero, jeton: r.jeton }; d.remoteErr = false;
       saveNow(); refreshView();
-      showToast('Dossier n° ' + r.numero + ' reçu par XAMLE AGRI.');
-      notify('dossier', 'Dossier reçu', 'Votre dossier n° ' + r.numero + ' est arrivé chez XAMLE AGRI. Un conseiller va le vérifier.', 'dossier', 'dossier');
+      showToast(d.parcours === 'EXISTANT' ? 'Papiers reçus par XAMLE AGRI (n° ' + r.numero + ').' : 'Dossier n° ' + r.numero + ' reçu par XAMLE AGRI.');
+      if (d.parcours === 'EXISTANT') notify('dossier', 'Papiers reçus', 'Vos papiers (demande n° ' + r.numero + ') sont arrivés chez XAMLE AGRI. Un conseiller va les vérifier.', 'dossier', 'dossier');
+      else notify('dossier', 'Dossier reçu', 'Votre dossier n° ' + r.numero + ' est arrivé chez XAMLE AGRI. Un conseiller va le vérifier.', 'dossier', 'dossier');
     }).catch(function (e) {
       syncing = false; d.remoteErr = true; saveNow();
       console.warn('[XAMLE] Envoi du dossier différé :', e.message);
@@ -1189,6 +1330,15 @@
       if (!changed) return;
       var advanced = r.statut > d.suivi, newNote = (r.note || '') && (r.note || '') !== (d.noteConseiller || '');
       d.suivi = r.statut; d.noteConseiller = r.note || '';
+      if (advanced && d.parcours === 'EXISTANT') {
+        notify('dossier', d.suivi >= 5 ? 'Papiers vérifiés' : 'Vérification en cours',
+          d.suivi >= 5 ? 'Félicitations : vous êtes reconnu formalisé. Vous pouvez vendre au Marché et demander des aides.' : 'Un conseiller vérifie vos papiers.', 'dossier', 'dossier');
+        if (newNote) notify('message', 'Message de votre conseiller', r.note, 'dossier', 'dossier');
+        saveNow(); refreshView();
+        showToast(d.suivi >= 5 ? 'Papiers vérifiés : vous êtes reconnu formalisé !' : 'Votre conseiller vérifie vos papiers.');
+        if (d.suivi >= 5 && vocalMode()) { d.suiviEntendu = d.suivi; speak('v-fin'); }
+        return;
+      }
       if (advanced) notify('dossier', d.suivi >= SUIVI.length ? 'Vos documents sont prêts' : 'Votre dossier avance',
         d.suivi >= SUIVI.length ? 'Félicitations : vos documents officiels sont disponibles dans Mes documents.' : 'Étape validée par votre conseiller : ' + lcFirst(SUIVI[d.suivi - 1]) + '.', 'dossier', 'dossier');
       if (newNote) notify('message', 'Message de votre conseiller', r.note, 'dossier', 'dossier');
@@ -1208,6 +1358,12 @@
     var changed = d[field] !== value;
     d[field] = value;
     // Mode vocal : la réponse choisie est lue, puis la question suivante
+    if (d.parcours === 'EXISTANT') {
+      if (rerender && changed && vocalMode() && field === 'membresCat') setTimeout(function () { speakSeq(['st-' + value, 'v-nom']); }, 0);
+      if (rerender) { renderDossier(); afterRender(); } else saveState();
+      if (rerender && field === 'consentDonnees') scrollToPulse();
+      return;
+    }
     if (rerender && changed && vocalMode() && !d.envoyeLe) {
       if (field === 'membresCat') setTimeout(function () { speakSeq(['st-' + value, 'q-activite']); }, 0);
       else if (field === 'activite') setTimeout(function () { speakSeq([actAudioId(value)]); }, 0);
@@ -1247,6 +1403,7 @@
     if (t && d) t.classList.toggle('cta-pulse', !!d.paiement && !String(d.telPaiement || '').trim());
   }
   function checkCues(now) {
+    if (appState.dossier && appState.dossier.parcours === 'EXISTANT') return;
     updatePulse();
     clearTimeout(cueTimer);
     cueTimer = setTimeout(function () {
@@ -1917,7 +2074,9 @@
     var first = isFormalized()
       ? simpleTile('openMyFolder()', 'formalisation', 'folder-open', 'Mes documents', 'h-dossier', '<span class="pill bg-xamle-greenPale text-xamle-green mt-1">Formalisé ✓</span>')
       : simpleTile('openDossier()', 'formalisation', 'file-check-2', 'Me formaliser', 'h-formaliser',
-          ds === 'NEW' ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
+          ds === 'NEW' || (ds === 'DRAFT' && !d.parcours && dossierPristine(d)) ? '<span class="block text-[12px] text-slate-500 mt-0.5">Pas encore commencé</span>'
+          : ds === 'SENT' && d.parcours === 'EXISTANT' ? '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Papiers en vérification</span>'
+          : ds === 'DRAFT' && d.parcours === 'EXISTANT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Papiers à envoyer</span>'
           : ds === 'DRAFT' ? '<span class="pill bg-amber-100 text-amber-900 mt-1">Étape ' + d.step + ' sur 4</span>'
           : '<span class="pill bg-xamle-blueLight text-xamle-blue mt-1">Dossier en cours</span>');
     $('main-content').innerHTML =
@@ -2154,12 +2313,12 @@
           : '<span class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i data-lucide="badge-check" class="w-7 h-7"></i></span>') +
         '<span class="flex-1 min-w-0"><span class="block text-[16px] font-extrabold leading-tight">' + esc(d.nom) + '</span><span class="flex items-center gap-1 text-[12.5px] opacity-90"><i data-lucide="badge-check" class="w-4 h-4"></i>' + esc(st.nom) + ' · formalisé</span></span>' + (P.logo && P.photo ? '<img src="' + P.photo + '" alt="" class="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-white/60">' : '') + '</div>' +
       numbersCard(d) +
-      '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes attestations</h2>' +
+      (d.parcours === 'EXISTANT' ? verifPapersCard(d) : '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="files" class="w-5 h-5 text-xamle-green"></i>Mes attestations</h2>' +
         docList(d).map(function (doc) {
           return '<button type="button" onclick="openSpecimen(\'' + doc.id + '\')" class="track-row w-full text-left">' +
             '<span class="track-icon bg-xamle-greenPale text-xamle-green"><i data-lucide="' + (doc.icon || 'file-text') + '" class="w-4 h-4"></i></span>' +
             '<span class="flex-1 min-w-0"><span class="block text-[13px] font-bold">' + doc.title + '</span></span><i data-lucide="eye" class="w-5 h-5 text-xamle-green shrink-0"></i></button>';
-        }).join('') + '</div>' +
+        }).join('') + '</div>') +
       myCardsBlock() +
       '<div class="card space-y-2.5"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="building-2" class="w-5 h-5 text-xamle-green"></i>Structures d\'accompagnement (SAE)</h2>' +
         '<div class="grid grid-cols-3 gap-2">' + saeData.map(function (sa) {
@@ -2383,6 +2542,7 @@
   function needFormal() { return appState.userRole === 'PRODUCTEUR' && !isFormalized(); }
   function gateText(what) {
     var sent = !!(appState.dossier && appState.dossier.envoyeLe), w = GATE_WHAT[what] || 'faire cela';
+    if (sent && appState.dossier.parcours === 'EXISTANT') return 'Vos papiers sont en cours de vérification. Vous pourrez ' + w + ' dès que votre conseiller les aura vérifiés.';
     return sent
       ? 'Votre dossier de formalisation est en cours. Vous pourrez ' + w + ' dès que votre formalisation sera terminée.'
       : 'Pour ' + w + ', votre activité doit d\'abord être formalisée. Vous pouvez le faire maintenant, sans vous déplacer.';
@@ -3079,7 +3239,7 @@
     openContractModal: openContractModal, updateContractTotal: updateContractTotal, confirmB2BContract: confirmB2BContract,
     openQuoteModal: openQuoteModal, setOppSubTab: setOppSubTab, setOppFilter: setOppFilter, setShowcaseFilter: setShowcaseFilter,
     openOpportunity: openOpportunity, openShowcaseDetail: openShowcaseDetail, resetDemo: resetDemo, logout: Store.logout,
-    setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor, showOfferPhoto: showOfferPhoto,
+    setMode: setMode, setPrefLang: setPrefLang, setFormMode: setFormMode, startDossierQuestions: startDossierQuestions, toggleMode: toggleMode, startSell: startSell, sellSet: sellSet, sellMove: sellMove, sellPublish: sellPublish, sellDone: sellDone, callAdvisor: callAdvisor, showOfferPhoto: showOfferPhoto, setParcours: setParcours, verifSubmit: verifSubmit, verifPaint: verifPaint, verifDemoOk: verifDemoOk,
     toggleActivite: toggleActivite, openSales: openSales, openMarket: openMarket, notifGo: notifGo, openPicto: openPicto, setMarketTab: setMarketTab, openInterest: openInterest, interestQty: interestQty, interestField: interestField, sendInterest: sendInterest, answerDemand: answerDemand, askCancelInterest: askCancelInterest, cancelInterest: cancelInterest, sellToggle: sellToggle, openMyFolder: openMyFolder, openSae: openSae, openCarte: openCarte, carteFile: carteFile, carteRemove: carteRemove, carteAsk: carteAsk, saeLogoFail: saeLogoFail, openAide: openAide, goFormaliser: goFormaliser, startAide: startAide, aideSet: aideSet, sendAide: sendAide, openAideRequest: openAideRequest, aideAdvance: aideAdvance, openAideForm: openAideForm, toggleAideAlert: toggleAideAlert, closeSimpleView: closeSimpleView, openSimpleView: openSimpleView, copyText: copyText, sellPhoto: sellPhoto, sellVideoPick: sellVideoPick, sellClearVideo: sellClearVideo, playOfferVideo: playOfferVideo, mediaDots: mediaDots, zoomPhoto: zoomPhoto, showMyOffers: showMyOffers, closeOffers: closeOffers, askRemoveOffer: askRemoveOffer, removeOffer: removeOffer
   };
   Object.keys(api).forEach(function (k) { window[k] = api[k]; });

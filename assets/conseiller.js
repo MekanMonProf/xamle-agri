@@ -11,6 +11,13 @@
   var SESSION_KEY = 'xamle_conseiller_session';
   var ETAPES = ['Dossier envoyé', 'Vérification par un conseiller', 'Paiement des frais (Wave / Orange Money)', 'Dépôt auprès de l\'autorité judiciaire', 'Documents disponibles'];
   var COURT = ['Reçu', 'Vérification', 'Paiement', 'Dépôt', 'Terminé'];
+  // Producteur déjà formalisé ailleurs : simple vérification de ses papiers (statut 1 reçu → 5 vérifié)
+  function isVerif(d) { return d.type === 'VERIFICATION'; }
+  function court(d) { return isVerif(d) ? (d.statut >= 5 ? 'Vérifié' : 'À vérifier') : COURT[d.statut - 1]; }
+  var MSG_VERIF = {
+    1: 'Vos papiers sont bien reçus. Un conseiller XAMLE AGRI est en train de les vérifier.',
+    5: 'Félicitations ! Vos papiers sont vérifiés. Vous pouvez maintenant vendre au Marché et demander des aides dans l\'application XAMLE AGRI.'
+  };
   var PILL = ['bg-amber-100 text-amber-900', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-blueLight text-xamle-blue', 'bg-xamle-greenPale text-xamle-green'];
 
   var justMoved = null, lastSig = null, session = null, dossiers = [], selected = null, seen = {}, firstLoad = true, confirmDel = false, busy = false;
@@ -152,8 +159,8 @@
       return '<button type="button" data-id="' + d.id + '" class="cs-row w-full text-left px-4 py-3 border-l-4 border-transparent flex gap-3 items-start hover:bg-slate-50' + (d.id === selected ? ' active' : '') + (fresh[d.id] ? ' cs-new' : '') + '">' +
         '<span class="flex-1 min-w-0"><span class="flex items-center gap-2"><span class="text-[11px] font-bold text-slate-400">' + esc(d.numero) + '</span>' + (fresh[d.id] ? '<span class="pill bg-amber-400 text-white">Nouveau</span>' : '') + '</span>' +
         '<span class="block font-bold truncate">' + esc(d.nom_activite) + '</span>' +
-        '<span class="block text-xs text-slate-500 truncate">' + esc([d.forme, d.commune].filter(Boolean).join(' · ')) + '</span></span>' +
-        '<span class="text-right shrink-0"><span class="pill ' + PILL[d.statut - 1] + '">' + COURT[d.statut - 1] + '</span><span class="block text-[11px] text-slate-400 mt-1">' + ago(d.cree_le) + '</span></span></button>';
+        '<span class="block text-xs text-slate-500 truncate">' + (isVerif(d) ? '<b class="text-xamle-blue">Déjà formalisé</b> · ' : '') + esc([d.forme, d.commune].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<span class="text-right shrink-0"><span class="pill ' + PILL[d.statut - 1] + '">' + court(d) + '</span><span class="block text-[11px] text-slate-400 mt-1">' + ago(d.cree_le) + '</span></span></button>';
     }).join('') : '<p class="p-5 text-sm text-slate-500">' + (notConseiller
       ? 'Ce compte n\'est pas enregistré comme conseiller. Ajoutez son e-mail dans la table « conseillers ».'
       : 'Aucun dossier pour l\'instant. Envoyez-en un depuis l\'application : il apparaîtra ici en quelques secondes.') + '</p>';
@@ -181,7 +188,7 @@
   function waLink(d) {
     var n = waNumber(producerPhone(d)); if (!n) return '';
     var nom = (d.membres && d.membres[0] && d.membres[0].nom) || '';
-    var txt = 'Bonjour' + (nom ? ' ' + nom : '') + ', ici XAMLE AGRI.\n\nDossier n° ' + d.numero + ' (' + d.nom_activite + ') : ' + MSG_STATUT[d.statut - 1] +
+    var txt = 'Bonjour' + (nom ? ' ' + nom : '') + ', ici XAMLE AGRI.\n\nDossier n° ' + d.numero + ' (' + d.nom_activite + ') : ' + (isVerif(d) ? MSG_VERIF[d.statut >= 5 ? 5 : 1] : MSG_STATUT[d.statut - 1]) +
       (d.note_conseiller ? '\n\n' + d.note_conseiller : '') + '\n\nVotre conseiller XAMLE AGRI';
     return 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt);
   }
@@ -197,10 +204,67 @@
     return '<div><p class="text-[11px] font-bold uppercase text-slate-400">' + label + '</p><p class="text-sm font-semibold">' + esc(value || '—') + '</p></div>';
   }
 
+  function renderVerif(d, box) {
+    var p = d.pieces || {}, cons = d.consentement || {}, m0 = (d.membres || [])[0] || {}, ok = d.statut >= 5;
+    var registre = /Coop/i.test(d.forme || '') ? 'Agrément de la coopérative' : /GIE/i.test(d.forme || '') ? 'Récépissé ou RCCM du GIE' : 'RCCM';
+    box.innerHTML =
+      '<div class="flex items-start gap-3 flex-wrap">' +
+        '<div class="flex-1 min-w-[220px]"><p class="text-xs font-bold text-slate-400">Demande ' + esc(d.numero) + ' · reçue le ' + fmtDate(d.cree_le, true) + '</p>' +
+        '<h2 class="text-2xl font-extrabold">' + esc(d.nom_activite) + '</h2>' +
+        '<p class="text-sm text-slate-600"><b class="text-xamle-blue">Déjà formalisé ailleurs</b> · ' + esc(d.forme || '') + '</p></div>' +
+        '<span class="pill !text-xs !px-3 !py-1 ' + (ok ? 'bg-xamle-greenPale text-xamle-green' : 'bg-amber-100 text-amber-900') + '">' + (ok ? 'Papiers vérifiés' : 'À vérifier') + '</span>' +
+      '</div>' +
+      '<div class="mt-5 p-4 rounded-2xl bg-xamle-bg space-y-3">' +
+        '<p class="text-sm">Comparez les numéros et le nom avec les photos. Si tout correspond, validez : le producteur est alors reconnu formalisé (Marché et aides débloqués). Sinon, écrivez-lui ce qu\'il doit corriger.</p>' +
+        '<div class="flex flex-wrap gap-2">' +
+          (ok ? '<p class="flex-1 text-sm font-bold text-xamle-green flex items-center gap-2"><i data-lucide="badge-check" class="w-5 h-5"></i>Papiers vérifiés : le producteur est reconnu formalisé.</p><button type="button" id="cs-v-undo" class="btn-outline !min-h-[44px] !text-sm">Annuler la validation</button>'
+              : '<button type="button" id="cs-v-ok" class="btn-primary !min-h-[44px] !text-sm gap-2 flex-1"><i data-lucide="check" class="w-4 h-4"></i>Valider : papiers conformes</button>') +
+        '</div><p class="text-[11.5px] text-slate-500">Le téléphone du producteur se met à jour tout seul en quelques secondes.</p></div>' +
+      '<div class="mt-3 p-4 rounded-2xl border-2 ' + (justMoved === d.id ? 'border-[#25D366] bg-[#25D366]/10' : 'border-slate-200') + ' flex flex-wrap items-center gap-3">' +
+        '<span class="flex-1 min-w-[220px]"><span class="block font-extrabold">Prévenir le producteur sur WhatsApp</span><span class="block text-xs text-slate-600">Ajoutez un message vocal en wolof avant d\'envoyer.</span></span>' +
+        (waLink(d) ? '<a href="' + waLink(d) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-[#25D366] text-white text-sm font-bold"><i data-lucide="message-circle" class="w-4 h-4"></i>Prévenir sur WhatsApp</a>'
+                   : '<span class="text-xs font-semibold text-red-700">Pas de numéro valide</span>') + '</div>' +
+      '<div class="mt-5 grid sm:grid-cols-3 gap-4">' +
+        info('NINEA déclaré', d.ninea) + info('RCCM déclaré', d.rccm || 'Non renseigné') + info('Commune', d.commune) +
+        info('Responsable', m0.nom) + info('Téléphone', m0.tel) + info('Langue', d.langue) +
+      '</div>' +
+      '<h3 class="mt-6 font-extrabold">Papiers</h3>' +
+      '<div class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">' +
+        (p['v-ninea'] ? photo(p['v-ninea'], 'Attestation NINEA') : missing('Attestation NINEA')) +
+        (p['v-registre'] ? photo(p['v-registre'], registre) : missing(registre)) +
+        (p['cni-0-recto'] ? photo(p['cni-0-recto'], 'CNI recto') : missing('CNI recto')) +
+        (p['cni-0-verso'] ? photo(p['cni-0-verso'], 'CNI verso') : missing('CNI verso')) + '</div>' +
+      '<h3 class="mt-6 font-extrabold">Accord du producteur</h3>' +
+      '<ul class="mt-2 space-y-1.5 text-sm"><li class="flex gap-2 items-center"><i data-lucide="' + (cons.donnees ? 'check-circle-2' : 'x-circle') + '" class="w-4 h-4 ' + (cons.donnees ? 'text-xamle-green' : 'text-red-600') + '"></i>Papiers utilisés uniquement pour la vérification (loi n° 2008-12)</li>' +
+        '<li class="text-xs text-slate-500 pl-6">Accepté le ' + (cons.accepte_le ? fmtDate(cons.accepte_le, true) : '—') + '</li></ul>' +
+      '<h3 class="mt-6 font-extrabold">Message au producteur</h3>' +
+      '<div class="mt-2 flex gap-2"><input id="cs-note" class="field-sm flex-1" maxlength="200" placeholder="Ex. : La photo du NINEA est floue, merci de la refaire." value="' + esc(d.note_conseiller || '') + '">' +
+        '<button type="button" id="cs-note-send" class="px-4 rounded-xl bg-xamle-blue text-white text-sm font-bold">Envoyer</button></div>' +
+      '<div class="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs">' +
+        (confirmDel
+          ? '<span class="text-red-700 font-semibold">Supprimer définitivement cette demande ?</span><button type="button" id="cs-del-yes" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Oui, supprimer</button><button type="button" id="cs-del-no" class="px-3 py-1.5 rounded-lg border border-slate-300 font-bold">Non</button>'
+          : '<button type="button" id="cs-del" class="text-slate-400 hover:text-red-700 font-semibold">Supprimer cette demande</button>') + '</div>';
+    var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
+    on('cs-v-ok', function () { justMoved = d.id; update(d.id, { statut: 5 }, 'Papiers validés : pensez à prévenir le producteur sur WhatsApp'); });
+    on('cs-v-undo', function () { update(d.id, { statut: 1 }); });
+    on('cs-note-send', function () { update(d.id, { note_conseiller: $('cs-note').value.trim() || null }, 'Message envoyé au producteur'); });
+    on('cs-del', function () { confirmDel = true; renderDetail(); icons(); });
+    on('cs-del-no', function () { confirmDel = false; renderDetail(); icons(); });
+    on('cs-del-yes', function () {
+      api('dossiers?id=eq.' + d.id, { method: 'DELETE' }).then(function () {
+        dossiers = dossiers.filter(function (x) { return x.id !== d.id; }); selected = dossiers[0] ? dossiers[0].id : null; confirmDel = false; render({}); toast('Demande supprimée');
+      }).catch(function (e) { toast('Erreur : ' + e.message); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-zoom]'), function (img) {
+      img.addEventListener('click', function () { $('cs-zoom-img').src = img.src; $('cs-zoom').classList.remove('hidden'); });
+    });
+  }
+
   function renderDetail() {
     var d = dossiers.filter(function (x) { return x.id === selected; })[0];
     var box = $('cs-detail');
     if (!d) { box.innerHTML = '<p class="text-sm text-slate-500">Sélectionnez un dossier.</p>'; return; }
+    if (isVerif(d)) return renderVerif(d, box);
     var p = d.pieces || {}, cons = d.consentement || {}, membres = d.membres || [];
     var next = d.statut < 5 ? ETAPES[d.statut] : null;
 
