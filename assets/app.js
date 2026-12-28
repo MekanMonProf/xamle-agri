@@ -1705,6 +1705,7 @@
   function setB2BCat(v) { appState.b2bCategoryFilter = v; renderB2B(); afterRender(); }
 
   function openPublishStockModal() {
+    if (formalGate('vendre')) return;
     var fil = P.filieres.filter(function (f) { return ['Maraîchage', 'Aviculture', 'Poissonnerie', 'Transformation', 'Apiculture'].indexOf(f) !== -1; });
     var cats = fil.length ? fil : ['Maraîchage', 'Aviculture', 'Poissonnerie', 'Transformation', 'Apiculture'];
     openModal(
@@ -1736,6 +1737,7 @@
   }
 
   function openContractModal(id) {
+    if (formalGate('acheter')) return;
     var p = productsData.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
     var qty = Math.min(150, p.stock);
@@ -1764,6 +1766,7 @@
   }
 
   function openQuoteModal(id) {
+    if (formalGate('acheter')) return;
     var s = techServicesData.filter(function (x) { return x.id === id; })[0];
     if (!s) return;
     openModal(
@@ -2218,7 +2221,7 @@
   function goFormaliser() { stopAudio(); appState.simpleView = null; openDossier(); }
   function renderAide() {
     var aides = appState.aides || [];
-    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Orientation', 'aide-titre') +
+    $('main-content').innerHTML = '<div class="space-y-3.5">' + simpleBack('Orientation', 'aide-titre') + formalNotice('aide') +
       '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center"><span class="w-11 h-11 rounded-xl bg-amber-300 text-xamle-text flex items-center justify-center shrink-0"><i data-lucide="headset" class="w-6 h-6"></i></span>' +
         '<span class="text-[13px] text-amber-950"><b>Service d\'assistance payant</b> : un conseiller remplit et dépose votre demande. Tarif : [à définir].</span></div>' +
       (aides.length ? '<div class="card space-y-2"><h2 class="flex items-center gap-2 text-[15px] font-bold"><i data-lucide="folder-clock" class="w-5 h-5 text-xamle-green"></i>Mes demandes</h2>' +
@@ -2234,6 +2237,7 @@
     '</div>';
   }
   function startAide(oppId) {
+    if (formalGate('aide')) return;
     appState.aideDraft = { oppId: oppId, usage: '', consent: false };
     openSimpleView('aide-form');
   }
@@ -2372,7 +2376,45 @@
 
   /* Vendre ma récolte : 4 étapes en images */
   var SELL_STEPS = [['shopping-basket', 'Produit'], ['scale', 'Quantité'], ['coins', 'Prix'], ['send', 'Publier']];
+  /* ---------- Réservé aux producteurs formalisés ----------
+   * Tant que la formalisation n'est pas terminée, on peut regarder le Marché et l'Orientation,
+   * mais vendre, contacter un vendeur et demander une aide renvoient vers la formalisation. */
+  var GATE_WHAT = { vendre: 'vendre au Marché', acheter: 'contacter un vendeur', aide: 'demander une aide' };
+  function needFormal() { return appState.userRole === 'PRODUCTEUR' && !isFormalized(); }
+  function gateText(what) {
+    var sent = !!(appState.dossier && appState.dossier.envoyeLe), w = GATE_WHAT[what] || 'faire cela';
+    return sent
+      ? 'Votre dossier de formalisation est en cours. Vous pourrez ' + w + ' dès que votre formalisation sera terminée.'
+      : 'Pour ' + w + ', votre activité doit d\'abord être formalisée. Vous pouvez le faire maintenant, sans vous déplacer.';
+  }
+  function formalGate(what) {
+    if (!needFormal()) return false;
+    stopAudio();
+    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = 'gate-' + what + (sent ? '-cours' : ''), txt = gateText(what);
+    AUDIO_TEXTS[id] = txt;
+    openModal('<div class="space-y-4 text-center">' +
+      '<div class="flex justify-between items-start"><span></span>' + closeBtn() + '</div>' +
+      '<span class="w-16 h-16 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center"><i data-lucide="lock" class="w-8 h-8"></i></span>' +
+      '<h2 class="text-[18px] font-extrabold leading-tight">Disponible après votre formalisation</h2>' +
+      '<div class="flex items-start gap-2.5 text-left"><p class="flex-1 text-[14px] text-slate-700 leading-snug">' + esc(txt) + '</p>' + sayBtn(id, txt) + '</div>' +
+      '<button type="button" onclick="closeModal(); goFormaliser()" class="btn-primary w-full gap-2 cta-pulse"><i data-lucide="' + (sent ? 'folder-clock' : 'file-check-2') + '" class="w-5 h-5"></i>' + (sent ? 'Voir mon dossier' : 'Me formaliser') + '</button>' +
+    '</div>');
+    if (vocalMode()) setTimeout(function () { speak(id, txt); }, 250);
+    return true;
+  }
+  function formalNotice(what) {   // bandeau en haut du Marché et de l'Orientation
+    if (!needFormal()) return '';
+    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = 'gate-' + what + (sent ? '-cours' : '') + '-n', txt = gateText(what);
+    AUDIO_TEXTS[id] = txt;
+    return '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center">' +
+      '<span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-6 h-6"></i></span>' +
+      '<span class="flex-1 text-[12.5px] text-amber-950 leading-snug">' + (sent ? '<b>Dossier en cours.</b> ' : '') + esc(what === 'aide' ? 'Vous pouvez voir les aides. Pour en demander une, il faut être formalisé.' : 'Vous pouvez voir les offres. Pour vendre ou contacter un vendeur, il faut être formalisé.') + '</span>' +
+      '<span class="flex flex-col items-center gap-1.5 shrink-0">' + miniSayBtn(id) +
+      '<button type="button" onclick="goFormaliser()" class="px-2.5 py-1.5 rounded-xl bg-xamle-green text-white text-[11.5px] font-bold">' + (sent ? 'Mon dossier' : 'Me formaliser') + '</button></span></div>';
+  }
+
   function startSell() {
+    if (formalGate('vendre')) return;
     stopAudio();
     var f = (P.filieres || [])[0];
     if (sellVideo) { URL.revokeObjectURL(sellVideo.url); sellVideo = null; }
@@ -2650,7 +2692,7 @@
   function phoneLink(t) { var n = String(t || '').replace(/[^0-9+]/g, ''); if (n && n[0] !== '+' && n.length === 9) n = '+221' + n; return n; }
   function renderMarket() {
     var mine = (appState.publishedProducts || []).length, others = otherOffers();
-    $('main-content').innerHTML = '<div class="space-y-3.5 flex flex-col" style="min-height:100%">' + simpleBack('Marché', 'h-vendre') +
+    $('main-content').innerHTML = '<div class="space-y-3.5 flex flex-col" style="min-height:100%">' + simpleBack('Marché', 'h-vendre') + formalNotice('vendre') +
       (function () {
         var tab = appState.marketTab === 'mes' ? 'mes' : 'autres', pend = pendingReceived().length;
         var t = function (id, icon, label, extra) {
@@ -2817,6 +2859,7 @@
   // ---------- Côté acheteur ----------
   var interestDraft = null;
   function openInterest(offerId) {
+    if (formalGate('acheter')) return;
     var o = offerById(offerId); if (!o) return;
     interestDraft = { id: offerId, qty: Math.min(Number(o.stock) || 100, 100), nom: P.name || '', tel: P.phone || '' };
     renderInterestModal();
