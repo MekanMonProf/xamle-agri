@@ -2547,10 +2547,14 @@
       ? 'Votre dossier de formalisation est en cours. Vous pourrez ' + w + ' dès que votre formalisation sera terminée.'
       : 'Pour ' + w + ', votre activité doit d\'abord être formalisée. Vous pouvez le faire maintenant, sans vous déplacer.';
   }
+  function gateId(what) {   // un audio par message : pas commencé / dossier en cours / papiers en vérification
+    var d = appState.dossier, sent = !!(d && d.envoyeLe);
+    return 'gate-' + what + (sent ? (d.parcours === 'EXISTANT' ? '-verif' : '-cours') : '');
+  }
   function formalGate(what) {
     if (!needFormal()) return false;
     stopAudio();
-    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = 'gate-' + what + (sent ? '-cours' : ''), txt = gateText(what);
+    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = gateId(what), txt = gateText(what);
     AUDIO_TEXTS[id] = txt;
     openModal('<div class="space-y-4 text-center">' +
       '<div class="flex justify-between items-start"><span></span>' + closeBtn() + '</div>' +
@@ -2564,7 +2568,7 @@
   }
   function formalNotice(what) {   // bandeau en haut du Marché et de l'Orientation
     if (!needFormal()) return '';
-    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = 'gate-' + what + (sent ? '-cours' : '') + '-n', txt = gateText(what);
+    var sent = !!(appState.dossier && appState.dossier.envoyeLe), id = gateId(what), txt = gateText(what);
     AUDIO_TEXTS[id] = txt;
     return '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-center">' +
       '<span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-6 h-6"></i></span>' +
